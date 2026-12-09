@@ -98,10 +98,14 @@ test('Build Outputs: HTML pages and minified bundles exist and pass syntax verif
     const code = readFileSync(join(ROOT, jsRel), 'utf8');
     new vm.Script(code, { filename: jsRel });
   }
-  // Regression guard: stack motion must use GPU state transitions, never per-frame inline transform fighting
+  // Regression guard: stack motion must use native hardware sticky, zero display:contents/overflow-x:clip barriers, zero .glow moving veil, zero dynamic will-change churn
   const volumeJs = readFileSync(join(ROOT, 'assets/volume.js'), 'utf8');
+  const volumeCss = readFileSync(join(ROOT, 'assets/volume.css'), 'utf8');
   assert.ok(!volumeJs.includes('p.frame.style.transform'), 'volume.js must not mutate plate frame transform per scroll frame');
   assert.ok(!volumeJs.includes('p.img.style.transform'), 'volume.js must not counter-scale plate img per scroll frame');
+  assert.ok(!volumeJs.includes('is-active-gpu'), 'volume.js must not toggle will-change dynamically mid-scroll');
+  assert.ok(!volumeCss.includes('display:contents'), 'volume.css must not use display:contents around position:sticky');
+  assert.ok(!volumeCss.includes('overflow-x:clip'), 'volume.css must not set overflow-x:clip on sticky ancestors');
   // Regression guard: ambient light must keep html, body, .ambient and theme-color locked to one unified color (no iOS top seam)
   assert.ok(volumeJs.includes('rootEl.style.backgroundColor'), 'volume.js must sync documentElement backgroundColor with ambient color');
   assert.ok(volumeJs.includes('document.body.style.backgroundColor'), 'volume.js must sync body backgroundColor with ambient color');
@@ -111,6 +115,8 @@ test('Build Outputs: HTML pages and minified bundles exist and pass syntax verif
     const html = readFileSync(join(ROOT, 'series', `${v.slug}.html`), 'utf8');
     assert.ok(html.includes('id="decor-motifs"'), `${v.slug}.html missing tree-shaken motif manifest`);
     assert.ok(html.includes('class="ambient"'), `${v.slug}.html missing zero-repaint ambient layer`);
+    assert.ok(!html.includes('class="glow"'), `${v.slug}.html must not embed moving .glow backdrop veil`);
+    assert.ok(!html.includes('class="sp '), `${v.slug}.html must not wrap sticky .plate inside display:contents .sp`);
     assert.ok(/<html[^>]+style="background-color:#[0-9a-f]{6}"/i.test(html), `${v.slug}.html missing initial html background-color`);
     assert.ok(html.includes('../assets/volume.css?v='), `${v.slug}.html missing hashed volume.css`);
     assert.ok(html.includes('../assets/volume.js?v='), `${v.slug}.html missing hashed volume.js`);

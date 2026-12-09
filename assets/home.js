@@ -739,9 +739,9 @@ function createDecorEngineEffect({ bus, scheduler }) {
         for (let i = 0; i < bands.length; i++) {
           const b = bands[i];
           const py = y * b.k;
-          if (Math.abs(py - b.y) < 0.05) continue;
+          if (Math.abs(py - b.y) < 0.5) continue;
           b.y = py;
-          b.el.style.transform = `translate3d(0,${py.toFixed(2)}px,0)`;
+          b.el.style.transform = `translate3d(0,${py.toFixed(1)}px,0)`;
         }
         if (forceActive) updateActive(y, vh);
       };

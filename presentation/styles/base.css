@@ -23,10 +23,9 @@
     line-height: 2;
     letter-spacing: .04em;
     -webkit-font-smoothing: antialiased;
-    overflow-x: clip;
     line-break: strict;
   }
-  main { position: relative; z-index: 2; overflow-x: clip; }
+  main { position: relative; z-index: 2; }
   h1, h2, h3 { font-weight: inherit; }
   p { text-wrap: pretty; }
   ::selection { background: var(--ink); color: var(--paper); }
@@ -83,11 +82,7 @@
     .plate { --cp: 1 !important; }
     .note__t { color: var(--ink) !important; }
     [data-fx] .ch { opacity: 1 !important; filter: none !important; transform: none !important; }
-    .sp, .row, .pair { display: block !important; position: relative !important; top: auto !important; }
-    .cv { --cv-p: 0 !important; }
-    .cv__img, .cv__t, .cv__base { opacity: 1 !important; }
-    .cv__blur { opacity: 0 !important; }
-    .plate { position: relative !important; top: auto !important; opacity: 1 !important; visibility: visible !important; content-visibility: visible !important; transition: none !important; }
+    .plate { position: relative !important; top: auto !important; opacity: 1 !important; transform: none !important; transition: none !important; }
     .plate__frame, .plate__frame img, .note { transform: none !important; box-shadow: none !important; opacity: 1 !important; transition: none !important; }
     .plate__frame::after, .plate__body::before { opacity: 0 !important; }
     .note__d { opacity: .42 !important; }

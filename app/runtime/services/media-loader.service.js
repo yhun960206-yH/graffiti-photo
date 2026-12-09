@@ -28,10 +28,6 @@ export function createMediaLoaderService({ bus, scheduler }) {
             p.decoded = true;
             p.img.loading = 'eager';
             if (p.img.decode) p.img.decode().catch(() => {});
-            if (p.glow) {
-              p.glow.loading = 'eager';
-              if (p.glow.decode) p.glow.decode().catch(() => {});
-            }
             if (++count >= limit) break;
           }
         }

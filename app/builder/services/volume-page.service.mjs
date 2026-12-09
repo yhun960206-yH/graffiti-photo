@@ -31,9 +31,6 @@ function renderPlate(v, entry, no, { layout, siteCopy, forceAr } = {}) {
   const lit = media.getPlateLight(v.slug, it.n);
 
   const img = `<img src="${urls.sm}" data-full="${urls.full}" alt="${esc(altText)}" ${loadAttr} decoding="async">`;
-  const glow = lit
-    ? `<img class="glow" src="${urls.glow}" alt="" aria-hidden="true" ${loadAttr} decoding="async">\n          `
-    : '';
   const frame = `<button class="plate__frame" type="button"${titleText ? ` data-title="${esc(titleText)}"` : ''} aria-label="${esc(siteCopy.volume.zoomAriaLabel)}">${img}</button>`;
 
   const timePart = p.d
@@ -47,7 +44,7 @@ function renderPlate(v, entry, no, { layout, siteCopy, forceAr } = {}) {
     tale,
     html: `<figure class="plate${p.s ? ' has-tale' : ''}" data-no="${pad2(no)}"${lit ? ` data-light="${lit}"` : ''} style="--ar:${ar};--r:${media.round4(media.parseRatio(ar))};--pos:${it.pos || p.pos || '50% 50%'}">
         <div class="plate__body">
-          ${glow}${frame}${isFloat ? `\n          <p class="tale tale--float" data-fx="tale">${esc(p.s)}</p>` : ''}
+          ${frame}${isFloat ? `\n          <p class="tale tale--float" data-fx="tale">${esc(p.s)}</p>` : ''}
           <figcaption class="note">${p.t ? `<span class="note__t">${esc(p.t)}</span>` : ''}<span class="note__d">${detail}</span></figcaption>
         </div>
       </figure>`,
@@ -58,23 +55,19 @@ function renderSpread(v, s, nums, siteCopy) {
   const make = (x, extra = {}) => renderPlate(v, x, nums[media.normalizeItem(x).n], { layout: s.layout, siteCopy, ...extra });
   const wrapInner = list => list.map(q => q.html.replace('</figure>', q.tale ? `  ${q.tale}\n      </figure>` : '</figure>')).join('\n      ');
 
+  // 直接输出 <figure class="plate"> 为 #plates 的一级子元素，彻底去除 <section class="sp"> / .row / .pair 的 display:contents 包装，
+  // 让 iOS Safari WebKit 的 ScrollingTreeStickyNode 直接绑定到根滚动线程，杜绝粘性卡片颤动。
   switch (s.layout) {
-    case 'screen': {
-      const ars = s.plates.map(x => media.normalizeItem(x).ar || v.plates[media.normalizeItem(x).n].ar);
-      const sum = ars.reduce((acc, a) => acc + media.parseRatio(a), 0);
-      return `<div class="row row--${s.plates.length}" style="--sum:${media.round4(sum)};--n:${s.plates.length}">
-      ${wrapInner(s.plates.map(x => make(x)))}
-    </div>`;
-    }
-    case 'emaki':
-      return s.plates.map(x => make(x, { forceAr: media.normalizeItem(x).ar || '2.35/1' }).html).join('\n    ');
+    case 'screen':
     case 'pair':
-      return `<div class="pair">${wrapInner(s.plates.map(x => make(x)))}</div>`;
+      return wrapInner(s.plates.map(x => make(x)));
+    case 'emaki':
+      return s.plates.map(x => make(x, { forceAr: media.normalizeItem(x).ar || '2.35/1' }).html).join('\n      ');
     default: {
       const q = s.layout === 'scroll'
         ? make(s.plates[0], { forceAr: media.normalizeItem(s.plates[0]).ar || '1/2' })
         : make(s.plates[0]);
-      return q.html + (q.tale ? `\n    ${q.tale.replace('class="tale"', 'class="tale tale--side"')}` : '');
+      return q.html + (q.tale ? `\n      ${q.tale.replace('class="tale"', 'class="tale tale--side"')}` : '');
     }
   }
 }
@@ -96,10 +89,7 @@ export function buildVolumePages(rootDir, dataset, assets) {
     const coverLight = media.getPlateLight(v.slug, v.cover) || (v.dark ? '#17171a' : '#f2efe7');
     const motifs = pickMotifs(v.decor || []);
 
-    const bodyHtml = spreads.map(s => `
-    <section class="sp sp--${s.layout}${s.align ? ' sp--' + s.align : ''}">
-    ${renderSpread(v, s, nums, siteCopy)}
-    </section>`).join('');
+    const bodyHtml = spreads.map(s => `\n      ${renderSpread(v, s, nums, siteCopy)}`).join('');
 
     const ledeHtml = v.lede ? `<p class="cv__lede">${esc(v.lede)}</p>\n        ` : '';
     const desc = v.lede
@@ -158,7 +148,7 @@ export function buildVolumePages(rootDir, dataset, assets) {
     <div class="plates" id="plates">${bodyHtml}
       <figure class="plate plate--end" data-light="${esc(coverLight)}">
         <div class="plate__body">
-          ${coverLight ? `<img class="glow" src="${coverUrls.glow}" alt="" aria-hidden="true" loading="lazy" decoding="async">\n          ` : ''}<div class="plate__frame vend-card">
+          <div class="plate__frame vend-card">
             <img class="vend-card__bg" src="${coverUrls.blur}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="object-position:${esc(v.coverPos || '50% 50%')}">
             <div class="vend-card__in">
               <div class="vend">

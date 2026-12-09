@@ -1,14 +1,12 @@
 /**
- * 外观层微服务 · 零颤动合成器堆叠动效 (Zero-Jitter Stack Motion Effect)
+ * 外观层微服务 · 原生硬件粘性堆叠动效 (Native-Sticky Zero-Jitter Stack Motion)
  * 核心原理：
- *   - 彻底取消在滚动循环中由 JS 逐帧修改卡片 transform（消除主线程与合成器 sticky 1–2 帧相位打架导致的颤动）；
- *   - 每张卡片的纸张微倾角度在初始化时一次性写入静态 CSS 变量；
- *   - 滚动时仅通过 O(log N) 二分窗口 + ±28px 迟滞带宽（Hysteresis）切换离散状态类
- *     （is-entered / is-covered / is-deep / is-buried / is-active-gpu），
- *     所有缩放、微倾、压暗与淡出 100% 由 GPU 合成器线程平滑插值，丝滑零抖动。
+ *   - DOM 已拍平为 #plates > .plate（彻底消除 display:contents 与 overflow-x:clip 对 iOS Safari ScrollingTreeStickyNode 的破坏）；
+ *   - 滚动期永不逐帧写卡片 transform、永不动态切换 will-change、滑入与阅读态保持 1:1 紧跟手指（零 translateY 突跳与小数 rotate 边缘闪烁）；
+ *   - 仅通过 O(log N) 二分窗口 + ±28px 迟滞带宽（Hysteresis）在卡片已吸顶静止并被下一张盖住后，切换离散状态类
+ *     （is-covered / is-deep / is-buried），由 GPU 合成器执行轻微退远缩放与压暗。
  */
 
-const TILT_ANGLES = [-1.8, 1.5, -1.3, 1.9, -1.6, 1.4, -1.7, 1.5];
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const HYST = 28; // 像素迟滞带宽，防止在阈值边缘微滑时来回抖动
 
@@ -34,14 +32,6 @@ export function createStackMotionEffect({ bus, scheduler }) {
 
       const plates = rawPlates.map((el, idx) => {
         el.style.zIndex = String(idx + 2);
-        const isEnd = el.classList.contains('plate--end');
-        const tilt = isEnd ? 0 : TILT_ANGLES[idx % TILT_ANGLES.length];
-        // 静态纸张倾角一次性写入，滚动期永不逐帧改写
-        el.style.setProperty('--tilt-enter', `${(-tilt * 0.45).toFixed(2)}deg`);
-        el.style.setProperty('--tilt-rest', `${(tilt * 0.26).toFixed(2)}deg`);
-        el.style.setProperty('--tilt-cover', `${(tilt * 1.05).toFixed(2)}deg`);
-        el.style.setProperty('--shift-x', `${(tilt > 0 ? 4 : -4)}px`);
-
         return {
           el,
           idx,
@@ -50,15 +40,13 @@ export function createStackMotionEffect({ bus, scheduler }) {
           body: el.querySelector('.plate__body'),
           frame: el.querySelector('.plate__frame'),
           img: el.querySelector('.plate__frame img'),
-          glow: el.querySelector('.glow'),
-          isEnd,
+          isEnd: el.classList.contains('plate--end'),
           top: 0,
           left: 0,
           right: 0,
           h: 0,
           stickY: 88,
-          stage: 'idle', // idle | entered | covered | deep | buried
-          gpu: false,
+          stage: 'idle', // idle | covered | deep | buried
           settled: false,
           full: false,
           decoded: false,
@@ -73,7 +61,6 @@ export function createStackMotionEffect({ bus, scheduler }) {
         if (p.stage === nextStage) return;
         p.stage = nextStage;
         const cl = p.el.classList;
-        cl.toggle('is-entered', nextStage === 'entered');
         cl.toggle('is-covered', nextStage === 'covered');
         cl.toggle('is-deep', nextStage === 'deep');
         cl.toggle('is-buried', nextStage === 'buried');
@@ -130,14 +117,12 @@ export function createStackMotionEffect({ bus, scheduler }) {
       };
 
       const computeStage = (i, y, vh, still) => {
+        if (still) return 'idle';
         const p = plates[i];
-        if (still) return 'entered';
-
         const nxt = plates[i + 1] || null;
         const nxt2 = plates[i + 2] || null;
-        const top = p.top - y;
 
-        // 1. 被后续第 2 张彻底盖住 → 隐藏释放 GPU
+        // 1. 被后续第 2 张完全盖住 → 纯 GPU 隐去
         if (nxt2) {
           const n2Top = nxt2.top - y;
           const buryLine = nxt2.stickY + Math.min(160, nxt2.h * 0.25);
@@ -154,7 +139,7 @@ export function createStackMotionEffect({ bus, scheduler }) {
           }
         }
 
-        // 2. 被下一张盖住 → 退入卡堆后层
+        // 2. 已吸顶静止并被下一张盖住 → 退入卡堆后层轻微缩小压暗
         if (nxt) {
           const nTop = nxt.top - y;
           const coverLine = Math.max(p.stickY + p.h * 0.56, vh * 0.56);
@@ -165,33 +150,13 @@ export function createStackMotionEffect({ bus, scheduler }) {
           }
         }
 
-        // 3. 进入视口阅读区 → 平滑落位
-        const enterLine = vh * 0.84;
-        if (p.stage === 'entered') {
-          if (top <= enterLine + HYST) return 'entered';
-        } else if (top <= enterLine) {
-          return 'entered';
-        }
-
         return 'idle';
-      };
-
-      const updatePlate = (i, y, vh, still, inGpuWindow) => {
-        const p = plates[i];
-        const stage = computeStage(i, y, vh, still);
-        setStage(p, stage);
-
-        const wantGpu = !still && inGpuWindow && stage !== 'buried';
-        if (wantGpu !== p.gpu) {
-          p.gpu = wantGpu;
-          p.el.classList.toggle('is-active-gpu', wantGpu);
-        }
       };
 
       const render = ({ y, vh }) => {
         const still = scheduler.isStill();
         if (still) {
-          for (let i = 0; i < plates.length; i++) updatePlate(i, y, vh, true, false);
+          for (let i = 0; i < plates.length; i++) setStage(plates[i], 'idle');
           return;
         }
 
@@ -199,13 +164,10 @@ export function createStackMotionEffect({ bus, scheduler }) {
         const start = Math.max(0, anchor - 4);
         const end = Math.min(plates.length - 1, anchor + 3);
 
-        for (let i = prevStart; i < start; i++) updatePlate(i, y, vh, false, false);
-        for (let i = end + 1; i <= prevEnd; i++) updatePlate(i, y, vh, false, false);
+        for (let i = prevStart; i < start; i++) setStage(plates[i], computeStage(i, y, vh, false));
+        for (let i = end + 1; i <= prevEnd; i++) setStage(plates[i], computeStage(i, y, vh, false));
+        for (let i = start; i <= end; i++) setStage(plates[i], computeStage(i, y, vh, false));
 
-        for (let i = start; i <= end; i++) {
-          const inGpu = i >= anchor - 2 && i <= anchor + 2;
-          updatePlate(i, y, vh, false, inGpu);
-        }
         prevStart = start;
         prevEnd = end;
 

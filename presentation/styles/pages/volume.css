@@ -29,12 +29,11 @@
   .vi__text + .vi__meta { margin-top: 24px; }
   .vi__meta { margin-top: 4px; }
 
-  /* ───── 统一粘性堆叠卡片流 ───── */
+  /* ───── 统一粘性堆叠卡片流（.plate 直接为 .plates 一级子元素，零 display:contents 包装） ───── */
   .plates {
     position: relative;
-    padding: 0 var(--gutter) var(--stack-end, clamp(44px, 8vh, 84px));
+    padding: 0 var(--gutter) var(--stack-end, clamp(44px, 8svh, 84px));
   }
-  .sp, .row, .pair { display: contents !important; }
 
   .plates .plate {
     position: sticky;
@@ -45,9 +44,6 @@
   }
   .plates .plate__frame {
     box-shadow: 0 -10px 26px -6px rgba(0, 0, 0, .4), 0 10px 24px -6px rgba(0, 0, 0, .3), 0 0 0 1px rgba(255, 255, 255, .06);
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
   }
   button.plate__frame { cursor: zoom-in; }
 
@@ -61,7 +57,7 @@
   /* ───── 卷尾跋文卡 ───── */
   .plates .plate--end {
     width: min(100%, 440px);
-    top: calc(var(--bar) + 3.5vh);
+    top: calc(var(--bar) + 3.5svh);
     margin-bottom: calc(20px + var(--safe-b));
   }
   .vend-card {

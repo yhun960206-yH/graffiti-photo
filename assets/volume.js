@@ -279,10 +279,6 @@ function createMediaLoaderService({ bus, scheduler }) {
             p.decoded = true;
             p.img.loading = 'eager';
             if (p.img.decode) p.img.decode().catch(() => {});
-            if (p.glow) {
-              p.glow.loading = 'eager';
-              if (p.glow.decode) p.glow.decode().catch(() => {});
-            }
             if (++count >= limit) break;
           }
         }
@@ -506,7 +502,6 @@ function createLightboxService() {
 __exp.createLightboxService = createLightboxService;
   },
   "presentation/effects/stack-motion.effect.js": (__exp, __req) => {
-const TILT_ANGLES = [-1.8, 1.5, -1.3, 1.9, -1.6, 1.4, -1.7, 1.5];
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const HYST = 28; // 像素迟滞带宽，防止在阈值边缘微滑时来回抖动
 
@@ -532,14 +527,6 @@ function createStackMotionEffect({ bus, scheduler }) {
 
       const plates = rawPlates.map((el, idx) => {
         el.style.zIndex = String(idx + 2);
-        const isEnd = el.classList.contains('plate--end');
-        const tilt = isEnd ? 0 : TILT_ANGLES[idx % TILT_ANGLES.length];
-
-        el.style.setProperty('--tilt-enter', `${(-tilt * 0.45).toFixed(2)}deg`);
-        el.style.setProperty('--tilt-rest', `${(tilt * 0.26).toFixed(2)}deg`);
-        el.style.setProperty('--tilt-cover', `${(tilt * 1.05).toFixed(2)}deg`);
-        el.style.setProperty('--shift-x', `${(tilt > 0 ? 4 : -4)}px`);
-
         return {
           el,
           idx,
@@ -548,15 +535,13 @@ function createStackMotionEffect({ bus, scheduler }) {
           body: el.querySelector('.plate__body'),
           frame: el.querySelector('.plate__frame'),
           img: el.querySelector('.plate__frame img'),
-          glow: el.querySelector('.glow'),
-          isEnd,
+          isEnd: el.classList.contains('plate--end'),
           top: 0,
           left: 0,
           right: 0,
           h: 0,
           stickY: 88,
-          stage: 'idle', // idle | entered | covered | deep | buried
-          gpu: false,
+          stage: 'idle', // idle | covered | deep | buried
           settled: false,
           full: false,
           decoded: false,
@@ -571,7 +556,6 @@ function createStackMotionEffect({ bus, scheduler }) {
         if (p.stage === nextStage) return;
         p.stage = nextStage;
         const cl = p.el.classList;
-        cl.toggle('is-entered', nextStage === 'entered');
         cl.toggle('is-covered', nextStage === 'covered');
         cl.toggle('is-deep', nextStage === 'deep');
         cl.toggle('is-buried', nextStage === 'buried');
@@ -628,12 +612,10 @@ function createStackMotionEffect({ bus, scheduler }) {
       };
 
       const computeStage = (i, y, vh, still) => {
+        if (still) return 'idle';
         const p = plates[i];
-        if (still) return 'entered';
-
         const nxt = plates[i + 1] || null;
         const nxt2 = plates[i + 2] || null;
-        const top = p.top - y;
 
         if (nxt2) {
           const n2Top = nxt2.top - y;
@@ -661,32 +643,13 @@ function createStackMotionEffect({ bus, scheduler }) {
           }
         }
 
-        const enterLine = vh * 0.84;
-        if (p.stage === 'entered') {
-          if (top <= enterLine + HYST) return 'entered';
-        } else if (top <= enterLine) {
-          return 'entered';
-        }
-
         return 'idle';
-      };
-
-      const updatePlate = (i, y, vh, still, inGpuWindow) => {
-        const p = plates[i];
-        const stage = computeStage(i, y, vh, still);
-        setStage(p, stage);
-
-        const wantGpu = !still && inGpuWindow && stage !== 'buried';
-        if (wantGpu !== p.gpu) {
-          p.gpu = wantGpu;
-          p.el.classList.toggle('is-active-gpu', wantGpu);
-        }
       };
 
       const render = ({ y, vh }) => {
         const still = scheduler.isStill();
         if (still) {
-          for (let i = 0; i < plates.length; i++) updatePlate(i, y, vh, true, false);
+          for (let i = 0; i < plates.length; i++) setStage(plates[i], 'idle');
           return;
         }
 
@@ -694,13 +657,10 @@ function createStackMotionEffect({ bus, scheduler }) {
         const start = Math.max(0, anchor - 4);
         const end = Math.min(plates.length - 1, anchor + 3);
 
-        for (let i = prevStart; i < start; i++) updatePlate(i, y, vh, false, false);
-        for (let i = end + 1; i <= prevEnd; i++) updatePlate(i, y, vh, false, false);
+        for (let i = prevStart; i < start; i++) setStage(plates[i], computeStage(i, y, vh, false));
+        for (let i = end + 1; i <= prevEnd; i++) setStage(plates[i], computeStage(i, y, vh, false));
+        for (let i = start; i <= end; i++) setStage(plates[i], computeStage(i, y, vh, false));
 
-        for (let i = start; i <= end; i++) {
-          const inGpu = i >= anchor - 2 && i <= anchor + 2;
-          updatePlate(i, y, vh, false, inGpu);
-        }
         prevStart = start;
         prevEnd = end;
 
@@ -925,25 +885,23 @@ function createAmbientLightEffect({ bus, scheduler }) {
 
         const c = sampleStops(stops, y + vh * 0.45);
         const key = `${c[0]},${c[1]},${c[2]}`;
+        const rgbCss = `rgb(${key})`;
 
         if (key !== lastKey) {
           lastKey = key;
-          const rgbCss = `rgb(${key})`;
-          if (ambientEl) ambientEl.style.setProperty('--ambient-bg', rgbCss);
-          rootEl.style.backgroundColor = rgbCss;
-          document.body.style.backgroundColor = rgbCss;
-          if (barEl) barEl.style.setProperty('--bar-rgb', key);
+          if (ambientEl) ambientEl.style.backgroundColor = rgbCss;
         }
 
-        if (themeMeta) {
-          const now = performance.now();
-          if (syncMeta || now - lastMetaAt >= 80) {
-            const hex = '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
-            if (hex !== lastMetaHex) {
-              lastMetaHex = hex;
-              lastMetaAt = now;
-              themeMeta.content = hex;
-            }
+        const now = performance.now();
+        if (syncMeta || now - lastMetaAt >= 140) {
+          const hex = '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+          if (hex !== lastMetaHex) {
+            lastMetaHex = hex;
+            lastMetaAt = now;
+            rootEl.style.backgroundColor = rgbCss;
+            document.body.style.backgroundColor = rgbCss;
+            if (barEl) barEl.style.setProperty('--bar-rgb', key);
+            if (themeMeta) themeMeta.content = hex;
           }
         }
       };
@@ -1167,9 +1125,9 @@ function createDecorEngineEffect({ bus, scheduler }) {
         for (let i = 0; i < bands.length; i++) {
           const b = bands[i];
           const py = y * b.k;
-          if (Math.abs(py - b.y) < 0.05) continue;
+          if (Math.abs(py - b.y) < 0.5) continue;
           b.y = py;
-          b.el.style.transform = `translate3d(0,${py.toFixed(2)}px,0)`;
+          b.el.style.transform = `translate3d(0,${py.toFixed(1)}px,0)`;
         }
         if (forceActive) updateActive(y, vh);
       };

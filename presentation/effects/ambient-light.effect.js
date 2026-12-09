@@ -81,28 +81,28 @@ export function createAmbientLightEffect({ bus, scheduler }) {
 
       const update = ({ y, vh }, syncMeta = false) => {
         if (!stops.length) return;
-        // 统一单一采样色：确保 iOS Safari 状态栏 (theme-color)、根画布 (html/body)、.ambient 与顶栏完全同色无断层
+        // 统一单一采样色：
+        // - 滚动帧仅写入隔离合成层 .ambient（contain:strict，零主线程根文档重算）；
+        // - 根画布 html/body、顶栏 --bar-rgb 与 theme-color 做 140ms 节流 + 停滚立即对齐，兼顾零顶部色差与零主线程卡顿。
         const c = sampleStops(stops, y + vh * 0.45);
         const key = `${c[0]},${c[1]},${c[2]}`;
+        const rgbCss = `rgb(${key})`;
 
         if (key !== lastKey) {
           lastKey = key;
-          const rgbCss = `rgb(${key})`;
-          if (ambientEl) ambientEl.style.setProperty('--ambient-bg', rgbCss);
-          rootEl.style.backgroundColor = rgbCss;
-          document.body.style.backgroundColor = rgbCss;
-          if (barEl) barEl.style.setProperty('--bar-rgb', key);
+          if (ambientEl) ambientEl.style.backgroundColor = rgbCss;
         }
 
-        if (themeMeta) {
-          const now = performance.now();
-          if (syncMeta || now - lastMetaAt >= 80) {
-            const hex = '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
-            if (hex !== lastMetaHex) {
-              lastMetaHex = hex;
-              lastMetaAt = now;
-              themeMeta.content = hex;
-            }
+        const now = performance.now();
+        if (syncMeta || now - lastMetaAt >= 140) {
+          const hex = '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+          if (hex !== lastMetaHex) {
+            lastMetaHex = hex;
+            lastMetaAt = now;
+            rootEl.style.backgroundColor = rgbCss;
+            document.body.style.backgroundColor = rgbCss;
+            if (barEl) barEl.style.setProperty('--bar-rgb', key);
+            if (themeMeta) themeMeta.content = hex;
           }
         }
       };
