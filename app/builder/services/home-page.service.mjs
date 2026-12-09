@@ -1,6 +1,6 @@
 /**
  * 应用层构建微服务 · 首页装配服务 (Home Page Assembler)
- * 消费数据层的 media / copy / profile / contact，输出 index.html。
+ * 消费纯净数据层 DTO，输出 index.html。
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,13 +24,11 @@ function renderVolumeEntry(v, idx, siteCopy) {
   const desk = media.pickAdaptiveCover(v, true);
   const mob = media.pickAdaptiveCover(v, false);
   const href = `series/${v.slug}.html`;
-  const nums = media.getPlateNumbers(v);
-  const order = media.getOrderedPlateIds(v).slice(0, THUMBS);
 
-  const strip = order.map(n => {
-    const urls = media.getImageUrls(v.slug, n);
-    const alt = v.plates[n].t || `${v.title} ${pad2(nums[n])}`;
-    return `<a href="${href}" tabindex="-1"><img data-src="${urls.sm}" alt="${esc(alt)}" style="aspect-ratio:${v.plates[n].ar}" decoding="async"></a>`;
+  const strip = v.photos.slice(0, THUMBS).map(photo => {
+    const urls = media.getImageUrls(v.slug, photo.id);
+    const alt = photo.title || `${v.title} ${pad2(photo.no)}`;
+    return `<a href="${href}" tabindex="-1"><img data-src="${urls.sm}" alt="${esc(alt)}" style="aspect-ratio:${photo.ar}" decoding="async"></a>`;
   }).join('');
 
   const ledeLine = v.lede ? `\n              <p class="dir__lede">${esc(v.lede)}</p>` : '';
@@ -44,7 +42,7 @@ function renderVolumeEntry(v, idx, siteCopy) {
           </button>
           <div class="dir__p" id="dir-${v.slug}" role="region" aria-label="${esc(v.title)}">
             <div class="dir__in">${ledeLine}
-              <p class="dir__meta">${esc(v.kind)} · ${v.plateCount} 张</p>
+              <p class="dir__meta">${esc(v.kind)} · ${v.photoCount} 张</p>
               <div class="dir__strip">${strip}</div>
               <a class="dir__go" href="${href}">${esc(siteCopy.home.openVolumeCta)}</a>
             </div>
@@ -80,7 +78,7 @@ export function buildHomePage(rootDir, dataset, assets) {
   const contactHtml = renderContactBlock(contact, visibleContacts, { compact: true });
 
   const html = `<!DOCTYPE html>
-<html lang="${esc(siteCopy.lang)}" style="background-color:${esc(profile.homeThemeColor)}">
+<html lang="${esc(siteCopy.lang)}" style="--ambient-bg:${esc(profile.homeThemeColor)};background-color:${esc(profile.homeThemeColor)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -100,7 +98,7 @@ export function buildHomePage(rootDir, dataset, assets) {
   <script type="application/ld+json">${JSON.stringify(personSchema)}</script>
   ${renderSpeculationRules()}
 </head>
-<body class="theme-night" data-decor="${heroCover.decor.join(' ')}">
+<body class="theme-night" style="background-color:${esc(profile.homeThemeColor)}" data-decor="${heroCover.decor.join(' ')}">
   <a class="skip" href="#works">${esc(siteCopy.nav.skipToDirectory)}</a>
 
   <header class="bar" data-bar>
@@ -119,10 +117,10 @@ export function buildHomePage(rootDir, dataset, assets) {
       <div class="hx__fg">
         <div class="hx__top">
           ${renderSeal(profile)}
-          <p class="hx__lede" data-fx="rise" data-fx-delay="900">${esc(profile.motto)}</p>
+          <p class="hx__lede" data-reveal="now" style="--reveal-delay:180ms">${esc(profile.motto)}</p>
           <p class="hx__meta">${esc(siteCopy.edition)}　${esc(season)}　${esc(totalText)}</p>
         </div>
-        <h1 class="hx__t" data-fx="ink">${esc(profile.brand)}</h1>
+        <h1 class="hx__t" data-reveal="now">${esc(profile.brand)}</h1>
         <nav class="hx__dir" aria-label="${esc(siteCopy.home.directoryAriaLabel)}">
           <p class="hx__dirt">${esc(siteCopy.home.directoryTitle)}</p>
           <ol class="dir">${volumes.map((v, i) => renderVolumeEntry(v, i, siteCopy)).join('')}${upcomingHtml ? '\n' + upcomingHtml : ''}
@@ -133,8 +131,8 @@ export function buildHomePage(rootDir, dataset, assets) {
 
     <section class="about" id="about" aria-labelledby="about-t">
       <h2 class="sr" id="about-t">${esc(siteCopy.home.aboutHeading)}</h2>
-      <p class="about__lede" data-fx="rise">${esc(profile.about.lede)}</p>
-      <div class="about__text">
+      <p class="about__lede" data-reveal>${esc(profile.about.lede)}</p>
+      <div class="about__text" data-reveal>
 ${aboutParagraphs}
       </div>
       <p class="about__meta t-note">${esc(profile.author)}<br>${esc(profile.experienceLine)}<br>${esc(gearText)}</p>

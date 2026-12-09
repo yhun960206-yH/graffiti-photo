@@ -4,18 +4,8 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { copy as copySvc, media } from '../../../data/index.mjs';
+import { copy as copySvc } from '../../../data/index.mjs';
 import { esc, pad2, seasonOf } from './template.service.mjs';
-
-const LAYOUT_LABEL = {
-  single: '单张',
-  scroll: '挂轴',
-  screen: '一排小图',
-  pair: '一对',
-  wide: '宽幅',
-  cinema: '宽银幕',
-  emaki: '绘卷',
-};
 
 const shownChars = s => [...String(s || '')].filter(c => c.charCodeAt(0) > 0x7e && !/\s/.test(c));
 
@@ -31,7 +21,7 @@ export function buildProofPage(rootDir, dataset) {
       season,
       profile.bio,
       profile.motto,
-      ...volumes.flatMap(v => [v.title, v.lede, ...(v.essay || []), ...Object.values(v.plates).flatMap(p => [p.t, p.s])]),
+      ...volumes.flatMap(v => [v.title, v.lede, ...(v.essay || []), ...v.photos.flatMap(p => [p.title, p.story])]),
     ];
     for (const s of allTexts) {
       for (const c of shownChars(s)) {
@@ -45,19 +35,13 @@ export function buildProofPage(rootDir, dataset) {
 
   const body = copyReport.map(rep => {
     const v = rep.v;
-    const nums = media.getPlateNumbers(v);
-    const where = {};
-    for (const s of media.getSpreads(v)) {
-      for (const x of s.plates) where[media.normalizeItem(x).n] = s.layout;
-    }
-    const lintRes = copySvc.lintVolumeCopy(v, n => where[n]);
+    const lintRes = copySvc.lintVolumeCopy(v);
     const tag = k => (rep.drafts.has(k) ? '<b class="dr">待审</b>' : '<b class="ok">已定</b>');
     const warn = k => (lintRes[k] || [])
       .map(w => (w.startsWith('i:') ? `<p class="i">${esc(w.slice(2))}</p>` : (notes++, `<p class="w">${esc(w)}</p>`)))
       .join('');
 
     drafts += rep.drafts.size;
-    const order = Object.keys(v.plates).map(Number).sort((a, b) => (nums[a] ?? 999) - (nums[b] ?? 999) || a - b);
 
     return `
   <section>
@@ -67,17 +51,14 @@ export function buildProofPage(rootDir, dataset) {
       <p><span class="k">简介</span>${tag('lede')}<span class="n">${shownChars(v.lede).length} 字</span></p><p class="txt">${esc(v.lede)}</p>${warn('lede')}
       <p><span class="k">正文</span>${tag('essay')}</p>${(v.essay || []).map(p => `<p class="txt">${esc(p)}</p>`).join('')}
     </div>
-    <ol class="grid">${order.map(n => {
-      const p = v.plates[n];
-      return `
-      <li class="${rep.drafts.has(n) ? 'is-dr' : ''}">
-        <img src="images/series/${v.slug}/sm-${pad2(n)}.jpg" alt="" loading="lazy">
-        <p class="meta"><span>## ${pad2(n)}</span><span>${nums[n] ? `网页上 图 ${pad2(nums[n])}` : '不在网页上'}${where[n] ? ` · ${LAYOUT_LABEL[where[n]]}` : ''}</span>${tag(n)}</p>
-        <p class="t">${esc(p.t) || '<i>（无标题）</i>'}<span class="n">${shownChars(p.t).length} 字</span></p>
-        ${p.s ? `<p class="s">${esc(p.s)}<span class="n">${shownChars(p.s).length} 字</span></p>` : '<p class="s none">无文字</p>'}
-        ${warn(n)}
-      </li>`;
-    }).join('')}
+    <ol class="grid">${v.photos.map(p => `
+      <li class="${rep.drafts.has(p.id) ? 'is-dr' : ''}">
+        <img src="images/series/${v.slug}/sm-${pad2(p.id)}.jpg" alt="" loading="lazy">
+        <p class="meta"><span>## ${pad2(p.id)}</span><span>${p.coverOnly ? '卷首封面' : `图 ${pad2(p.no)}`} · ${esc(p.ar)}</span>${tag(p.id)}</p>
+        <p class="t">${esc(p.title) || '<i>（无标题）</i>'}<span class="n">${shownChars(p.title).length} 字</span></p>
+        ${p.story ? `<p class="s">${esc(p.story)}<span class="n">${shownChars(p.story).length} 字</span></p>` : '<p class="s none">无文字</p>'}
+        ${warn(p.id)}
+      </li>`).join('')}
     </ol>
   </section>`;
   }).join('');

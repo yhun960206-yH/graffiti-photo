@@ -38,166 +38,14 @@ function createEventBus() {
 
 __exp.createEventBus = createEventBus;
   },
-  "app/runtime/kernel/scheduler.js": (__exp, __req) => {
-function createScheduler(bus) {
-  const stillParam = new URLSearchParams(location.search).has('still');
-  const captureMQ = matchMedia('(max-aspect-ratio: 1/3)');
-  const printMQ = matchMedia('print');
-
-  const state = {
-    y: scrollY,
-    prevY: scrollY,
-    dy: 0,
-    vw: innerWidth,
-    vh: innerHeight,
-    docH: document.documentElement.scrollHeight,
-  };
-
-  let lastScrollAt = -1e9;
-  let ticking = false;
-  let dirtyMeasure = true;
-  let idleTimer = 0;
-  let roTimer = 0;
-  let deferMeasureTimer = 0;
-  let resizeTimer = 0;
-
-  const isStill = () => stillParam || captureMQ.matches || printMQ.matches;
-  const isScrolling = () => performance.now() - lastScrollAt < 340;
-
-  const scheduleIdle = fn => {
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(() => fn(), { timeout: 600 });
-    } else {
-      setTimeout(fn, 48);
-    }
-  };
-
-  const refreshDocHeight = () => {
-    state.docH = document.documentElement.scrollHeight;
-  };
-
-  const runFrame = () => {
-    ticking = false;
-    if (dirtyMeasure) {
-      dirtyMeasure = false;
-      if (innerWidth !== state.vw || !state.vh) {
-        state.vw = innerWidth;
-        state.vh = innerHeight;
-      }
-      state.y = scrollY;
-      bus.emit('layout:measure', state);
-      refreshDocHeight();
-      bus.emit('layout:changed', state);
-    }
-
-    const nextY = scrollY;
-    state.dy = nextY - state.prevY;
-    state.prevY = state.y;
-    state.y = nextY;
-
-    bus.emit('scroll:frame', state);
-  };
-
-  const requestFrame = () => {
-    if (!ticking) {
-      ticking = true;
-      requestAnimationFrame(runFrame);
-    }
-  };
-
-  const requestMeasure = (force = false) => {
-    if (!force && isScrolling()) {
-      clearTimeout(deferMeasureTimer);
-      deferMeasureTimer = setTimeout(() => requestMeasure(false), 300);
-      return;
-    }
-    const newH = document.documentElement.scrollHeight;
-    if (!force && innerWidth === state.vw && Math.abs(newH - state.docH) < 4) return;
-    dirtyMeasure = true;
-    requestFrame();
-  };
-
-  function start() {
-    document.documentElement.classList.add('js');
-
-    addEventListener('scroll', () => {
-      lastScrollAt = performance.now();
-      requestFrame();
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        state.y = scrollY;
-        bus.emit('scroll:idle', state);
-      }, 220);
-    }, { passive: true });
-
-    addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        const widthChanged = innerWidth !== state.vw;
-        if (widthChanged) {
-          state.vw = innerWidth;
-          state.vh = innerHeight;
-          dirtyMeasure = true;
-          requestFrame();
-        }
-        bus.emit('viewport:resize', { vw: innerWidth, vh: innerHeight });
-      }, 80);
-    }, { passive: true });
-
-    addEventListener('load', () => {
-      if (scrollY < 4) requestMeasure(false);
-    }, { once: true });
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => {
-        if (scrollY < 4) requestMeasure(false);
-      });
-    }
-
-    if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(() => {
-
-        if (innerWidth === state.vw && scrollY >= 4) return;
-        clearTimeout(roTimer);
-        roTimer = setTimeout(() => requestMeasure(false), 160);
-      }).observe(document.body);
-    }
-
-    const onModeChange = () => {
-      dirtyMeasure = true;
-      bus.emit('mode:still', { still: isStill(), capture: captureMQ.matches, print: printMQ.matches });
-      requestFrame();
-    };
-    captureMQ.addEventListener('change', onModeChange);
-    printMQ.addEventListener('change', onModeChange);
-    addEventListener('beforeprint', () => {
-      bus.emit('mode:still', { still: true, capture: false, print: true });
-    });
-
-    runFrame();
-  }
-
-  return {
-    state,
-    isStill,
-    isScrolling,
-    scheduleIdle,
-    refreshDocHeight,
-    requestFrame,
-    requestMeasure,
-    start,
-  };
-}
-
-__exp.createScheduler = createScheduler;
-  },
   "app/runtime/kernel/registry.js": (__exp, __req) => {
 const { createEventBus } = __req("app/runtime/kernel/bus.js");
-const { createScheduler } = __req("app/runtime/kernel/scheduler.js");
 function bootPage(factories = []) {
   const bus = createEventBus();
-  const scheduler = createScheduler(bus);
-  const ctx = { bus, scheduler };
+  const ctx = { bus };
   const active = [];
+
+  document.documentElement.classList.add('js');
 
   for (let i = 0; i < factories.length; i++) {
     try {
@@ -213,11 +61,93 @@ function bootPage(factories = []) {
     }
   }
 
-  scheduler.start();
-  return { bus, scheduler, active };
+  return { bus, active };
 }
 
 __exp.bootPage = bootPage;
+  },
+  "app/runtime/services/plate-deck.service.js": (__exp, __req) => {
+function createPlateDeckService({ bus }) {
+  return {
+    name: 'plate-deck',
+    init() {
+      const plates = [...document.querySelectorAll('#plates > .plate')];
+      if (!plates.length) return;
+
+      const coverLight = document.body.dataset.coverLight || document.querySelector('meta[name="theme-color"]')?.content || '';
+      const indexOf = new Map(plates.map((el, i) => [el, i]));
+      const inBand = new Set();
+      let activeIdx = -1;
+
+      const applyDepth = nextIdx => {
+        if (nextIdx === activeIdx) return;
+        const prevIdx = activeIdx;
+        activeIdx = nextIdx;
+
+        const lo = Math.max(0, Math.min(prevIdx, nextIdx) - 4);
+        const hi = Math.min(plates.length - 1, Math.max(prevIdx, nextIdx) + 1);
+        for (let i = lo; i <= hi; i++) {
+          const cl = plates[i].classList;
+          const depth = nextIdx >= 0 ? nextIdx - i : 0;
+          cl.toggle('is-covered', depth === 1);
+          cl.toggle('is-deep', depth === 2);
+          cl.toggle('is-buried', depth >= 3);
+        }
+
+        if (nextIdx < 0) {
+          bus.emit('plate:active', { index: -1, no: '01', light: coverLight });
+          return;
+        }
+
+        const cur = plates[nextIdx];
+        let no = cur.dataset.no || '';
+        if (!no) {
+          for (let i = nextIdx - 1; i >= 0; i--) {
+            if (plates[i].dataset.no) { no = plates[i].dataset.no; break; }
+          }
+        }
+        bus.emit('plate:active', {
+          index: nextIdx,
+          no: no || '01',
+          light: cur.dataset.light || coverLight,
+        });
+      };
+
+      if (typeof IntersectionObserver === 'function') {
+        const deckIO = new IntersectionObserver(entries => {
+          for (const e of entries) {
+            const idx = indexOf.get(e.target);
+            if (idx === undefined) continue;
+            if (e.isIntersecting) inBand.add(idx);
+            else inBand.delete(idx);
+          }
+          let maxIdx = -1;
+          for (const idx of inBand) {
+            if (idx > maxIdx) maxIdx = idx;
+          }
+          applyDepth(maxIdx);
+        }, {
+          rootMargin: '-38% 0px -46% 0px',
+          threshold: 0,
+        });
+
+        for (const el of plates) deckIO.observe(el);
+
+        const supportsScrollAnim = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('animation-timeline: view()');
+        const cv = document.querySelector('.cv');
+        if (cv && !supportsScrollAnim) {
+          const cvIO = new IntersectionObserver(entries => {
+            const e = entries[0];
+            if (e) cv.classList.toggle('is-scrolled', !e.isIntersecting);
+          }, { threshold: 0.45 });
+          cvIO.observe(cv);
+        }
+      }
+    },
+  };
+}
+
+__exp.createPlateDeckService = createPlateDeckService;
   },
   "app/runtime/services/navbar.service.js": (__exp, __req) => {
 function createNavbarService({ bus }) {
@@ -229,21 +159,10 @@ function createNavbarService({ bus }) {
 
       const countEl = bar.querySelector('[data-count]');
       const totalSuffix = countEl ? countEl.textContent.split('/')[1] : '';
-      let hidden = false;
       let lastText = countEl ? countEl.textContent : '';
 
-      bus.on('scroll:frame', ({ y, dy, vh }) => {
-        if (Math.abs(dy) > 6) {
-          const nextHidden = dy > 0 && y > vh * 0.5;
-          if (nextHidden !== hidden) {
-            hidden = nextHidden;
-            bar.classList.toggle('is-hidden', hidden);
-          }
-        }
-      });
-
       if (countEl) {
-        bus.on('stack:active', ({ no }) => {
+        bus.on('plate:active', ({ no }) => {
           const text = `${no || '01'} /${totalSuffix}`;
           if (text !== lastText) {
             lastText = text;
@@ -251,126 +170,25 @@ function createNavbarService({ bus }) {
           }
         });
       }
+
+      let lastY = scrollY;
+      let hidden = false;
+      addEventListener('scroll', () => {
+        const y = scrollY;
+        const dy = y - lastY;
+        if (Math.abs(dy) < 18) return;
+        lastY = y;
+        const nextHidden = dy > 0 && y > 240;
+        if (nextHidden !== hidden) {
+          hidden = nextHidden;
+          bar.classList.toggle('is-hidden', hidden);
+        }
+      }, { passive: true });
     },
   };
 }
 
 __exp.createNavbarService = createNavbarService;
-  },
-  "app/runtime/services/media-loader.service.js": (__exp, __req) => {
-function createMediaLoaderService({ bus, scheduler }) {
-  return {
-    name: 'media-loader',
-    init() {
-      let plates = [];
-      let upgrading = false;
-
-      const isNear = (p, y, vh, before = 1.6, after = 0.5) => {
-        const top = p.top - y;
-        return top < vh * before && top + p.h > -vh * after;
-      };
-
-      const warmDecode = (limit = 3) => {
-        const { y, vh } = scheduler.state;
-        let count = 0;
-        for (let i = 0; i < plates.length; i++) {
-          const p = plates[i];
-          if (!p.decoded && p.img && isNear(p, y, vh, 1.9, 0.4)) {
-            p.decoded = true;
-            p.img.loading = 'eager';
-            if (p.img.decode) p.img.decode().catch(() => {});
-            if (++count >= limit) break;
-          }
-        }
-      };
-
-      const upgradeFullRes = () => {
-        if (upgrading || scheduler.state.vw < 768 || scheduler.isScrolling()) return;
-        const { y, vh } = scheduler.state;
-        const next = plates.find(p => p.img && p.img.dataset.full && !p.full && isNear(p, y, vh, 1.4, 0.5));
-        if (!next) return;
-
-        upgrading = true;
-        const hi = new Image();
-        hi.decoding = 'async';
-        hi.src = next.img.dataset.full;
-
-        const swap = () => {
-          if (scheduler.isScrolling()) {
-            setTimeout(swap, 360);
-            return;
-          }
-          next.img.src = hi.src;
-          next.full = true;
-          upgrading = false;
-          setTimeout(() => {
-            if (!scheduler.isScrolling()) upgradeFullRes();
-          }, 160);
-        };
-
-        (hi.decode ? hi.decode() : new Promise(r => { hi.onload = r; hi.onerror = r; }))
-          .then(swap, () => { next.full = true; upgrading = false; });
-      };
-
-      const fetchAllForCapture = () => {
-        const lazy = [...document.querySelectorAll('img[loading="lazy"], img[data-full]')];
-        const step = () => {
-          const img = lazy.shift();
-          if (!img) return;
-          if (img.dataset.full) {
-            img.src = img.dataset.full;
-            delete img.dataset.full;
-          }
-          img.loading = 'eager';
-          if (img.complete) step();
-          else {
-            img.addEventListener('load', step, { once: true });
-            img.addEventListener('error', step, { once: true });
-          }
-        };
-        step();
-      };
-
-      const prefetched = new Set();
-      document.querySelectorAll('.vols__item').forEach(a => {
-        const warm = () => {
-          const href = a.getAttribute('href');
-          if (!href || prefetched.has(href)) return;
-          prefetched.add(href);
-          const link = document.createElement('link');
-          link.rel = 'prefetch';
-          link.as = 'document';
-          link.href = href;
-          document.head.appendChild(link);
-        };
-        a.addEventListener('pointerenter', warm, { once: true });
-        a.addEventListener('focus', warm, { once: true });
-      });
-
-      bus.on('plates:measured', ({ plates: list }) => {
-        plates = list;
-        warmDecode(3);
-      });
-
-      bus.on('scroll:idle', () => {
-        warmDecode(2);
-        upgradeFullRes();
-      });
-
-      bus.on('mode:still', ({ still }) => {
-        if (still) fetchAllForCapture();
-      });
-
-      addEventListener('load', () => {
-        warmDecode(4);
-        if (scheduler.isStill()) fetchAllForCapture();
-        else setTimeout(upgradeFullRes, 900);
-      }, { once: true });
-    },
-  };
-}
-
-__exp.createMediaLoaderService = createMediaLoaderService;
   },
   "app/runtime/services/lightbox.service.js": (__exp, __req) => {
 function createLightboxService() {
@@ -501,420 +319,52 @@ function createLightboxService() {
 
 __exp.createLightboxService = createLightboxService;
   },
-  "presentation/effects/stack-motion.effect.js": (__exp, __req) => {
-const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-const HYST = 28; // 像素迟滞带宽，防止在阈值边缘微滑时来回抖动
-
-function findActiveIndex(plates, y, vh) {
-  let lo = 0;
-  let hi = plates.length - 1;
-  const target = y + vh * 0.55;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (plates[mid].top < target) lo = mid + 1;
-    else hi = mid - 1;
-  }
-  return Math.max(0, Math.min(plates.length - 1, hi));
-}
-
-function createStackMotionEffect({ bus, scheduler }) {
+  "app/runtime/services/prefetch.service.js": (__exp, __req) => {
+function createPrefetchService() {
   return {
-    name: 'stack-motion',
+    name: 'prefetch',
     init() {
-      const platesBox = document.getElementById('plates');
-      const rawPlates = [...document.querySelectorAll('.plate')];
-      if (!rawPlates.length) return;
-
-      const plates = rawPlates.map((el, idx) => {
-        el.style.zIndex = String(idx + 2);
-        return {
-          el,
-          idx,
-          no: el.dataset.no || '',
-          light: el.dataset.light || '',
-          body: el.querySelector('.plate__body'),
-          frame: el.querySelector('.plate__frame'),
-          img: el.querySelector('.plate__frame img'),
-          isEnd: el.classList.contains('plate--end'),
-          top: 0,
-          left: 0,
-          right: 0,
-          h: 0,
-          stickY: 88,
-          stage: 'idle', // idle | covered | deep | buried
-          settled: false,
-          full: false,
-          decoded: false,
+      const seen = new Set();
+      document.querySelectorAll('.vols__item').forEach(a => {
+        const warm = () => {
+          const href = a.getAttribute('href');
+          if (!href || seen.has(href)) return;
+          seen.add(href);
+          const link = document.createElement('link');
+          link.rel = 'prefetch';
+          link.as = 'document';
+          link.href = href;
+          document.head.appendChild(link);
         };
-      });
-
-      let lastActiveNo = '';
-      let prevStart = 0;
-      let prevEnd = plates.length - 1;
-
-      const setStage = (p, nextStage) => {
-        if (p.stage === nextStage) return;
-        p.stage = nextStage;
-        const cl = p.el.classList;
-        cl.toggle('is-covered', nextStage === 'covered');
-        cl.toggle('is-deep', nextStage === 'deep');
-        cl.toggle('is-buried', nextStage === 'buried');
-      };
-
-      const measure = () => {
-        const root = document.documentElement;
-        const { vw, vh, y } = scheduler.state;
-        root.classList.add('is-measuring');
-
-        const targetCenter = vw < 768 ? vh * 0.45 : vh * 0.49;
-        const rsList = new Array(plates.length);
-
-        for (let i = 0; i < plates.length; i++) {
-          const p = plates[i];
-          const r = p.body.getBoundingClientRect();
-          p.top = r.top + y;
-          p.left = r.left;
-          p.right = r.right;
-          p.h = r.height;
-          p.stickY = Math.round(clamp(targetCenter - p.h / 2, 58, vh * 0.32));
-          rsList[i] = Math.min(r.width, r.height);
-        }
-
-        if (platesBox && plates.length > 1) {
-          const last = plates[plates.length - 1];
-          let maxBottom = 0;
-          for (let i = 0; i < plates.length; i++) {
-            const b = plates[i].stickY + plates[i].h + 64;
-            if (b > maxBottom) maxBottom = b;
-          }
-          const needEnd = Math.max(
-            48,
-            Math.round(maxBottom - (last.stickY + last.h) + 32),
-            Math.round(vh - (last.stickY + last.h) - 88)
-          );
-          platesBox.style.setProperty('--stack-end', `${needEnd}px`);
-        }
-
-        for (let i = 0; i < plates.length; i++) {
-          const p = plates[i];
-          const s = rsList[i];
-          p.el.style.setProperty('--stack-top', `${p.stickY}px`);
-          if (p.frame && s) {
-            p.frame.style.setProperty('--rs', `${Math.round(Math.min(10, Math.max(2, s * 0.018)))}px`);
-          }
-        }
-
-        root.classList.remove('is-measuring');
-        scheduler.refreshDocHeight();
-        prevStart = 0;
-        prevEnd = plates.length - 1;
-        bus.emit('plates:measured', { plates });
-      };
-
-      const computeStage = (i, y, vh, still) => {
-        if (still) return 'idle';
-        const p = plates[i];
-        const nxt = plates[i + 1] || null;
-        const nxt2 = plates[i + 2] || null;
-
-        if (nxt2) {
-          const n2Top = nxt2.top - y;
-          const buryLine = nxt2.stickY + Math.min(160, nxt2.h * 0.25);
-          const deepLine = Math.max(nxt.stickY + nxt.h * 0.62, vh * 0.64);
-          if (p.stage === 'buried') {
-            if (n2Top <= buryLine + HYST) return 'buried';
-          } else if (n2Top <= buryLine) {
-            return 'buried';
-          }
-          if (p.stage === 'deep') {
-            if (n2Top <= deepLine + HYST) return 'deep';
-          } else if (n2Top <= deepLine) {
-            return 'deep';
-          }
-        }
-
-        if (nxt) {
-          const nTop = nxt.top - y;
-          const coverLine = Math.max(p.stickY + p.h * 0.56, vh * 0.56);
-          if (p.stage === 'covered' || p.stage === 'deep' || p.stage === 'buried') {
-            if (nTop <= coverLine + HYST) return 'covered';
-          } else if (nTop <= coverLine) {
-            return 'covered';
-          }
-        }
-
-        return 'idle';
-      };
-
-      const render = ({ y, vh }) => {
-        const still = scheduler.isStill();
-        if (still) {
-          for (let i = 0; i < plates.length; i++) setStage(plates[i], 'idle');
-          return;
-        }
-
-        const anchor = findActiveIndex(plates, y, vh);
-        const start = Math.max(0, anchor - 4);
-        const end = Math.min(plates.length - 1, anchor + 3);
-
-        for (let i = prevStart; i < start; i++) setStage(plates[i], computeStage(i, y, vh, false));
-        for (let i = end + 1; i <= prevEnd; i++) setStage(plates[i], computeStage(i, y, vh, false));
-        for (let i = start; i <= end; i++) setStage(plates[i], computeStage(i, y, vh, false));
-
-        prevStart = start;
-        prevEnd = end;
-
-        let activeNo = '01';
-        for (let i = anchor; i >= 0; i--) {
-          if (plates[i].no && plates[i].top - y < vh * 0.55) {
-            activeNo = plates[i].no;
-            break;
-          }
-        }
-        if (activeNo !== lastActiveNo) {
-          lastActiveNo = activeNo;
-          bus.emit('stack:active', { no: activeNo, index: anchor });
-        }
-      };
-
-      bus.on('layout:measure', measure);
-      bus.on('scroll:frame', render);
-      bus.on('mode:still', () => { measure(); render(scheduler.state); });
-    },
-  };
-}
-
-__exp.createStackMotionEffect = createStackMotionEffect;
-  },
-  "presentation/effects/caption-reveal.effect.js": (__exp, __req) => {
-const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-const smooth = t => t * t * (3 - 2 * t);
-const CAP = 52;
-const HYST = 24;
-
-function createCaptionRevealEffect({ bus, scheduler }) {
-  return {
-    name: 'caption-reveal',
-    init() {
-      let plates = [];
-      let tales = [];
-
-      const readAt = (h, vw, vh) => (
-        h + CAP < vh * 0.9
-          ? Math.max(vh * 0.1, (vh - h - CAP) * (vw < 768 ? 0.42 : 0.48))
-          : vh * 0.07
-      );
-
-      bus.on('plates:measured', ({ plates: list }) => {
-        plates = list;
-        tales = [...document.querySelectorAll('.tale')]
-          .map(el => {
-            const host = el.closest('.plate') || el.previousElementSibling;
-            const p = plates.find(item => item.el === host);
-            return p ? { el, p, float: el.classList.contains('tale--float'), sp: -1 } : null;
-          })
-          .filter(Boolean);
-      });
-
-      bus.on('scroll:frame', ({ y, vw, vh }) => {
-        const still = scheduler.isStill();
-        for (let i = 0; i < plates.length; i++) {
-          const p = plates[i];
-          if (p.stage === 'buried' && !still) continue;
-          const top = p.top - y;
-          const line = p.stickY + vh * 0.24;
-          let settled = still || top + p.h <= 0 || top >= vh + 48;
-          if (!settled) {
-            settled = p.settled ? top <= line + HYST : top <= line;
-          }
-          if (settled !== p.settled) {
-            p.settled = settled;
-            p.el.classList.toggle('is-settled', settled);
-          }
-        }
-
-        if (!tales.length) return;
-        for (let i = 0; i < tales.length; i++) {
-          const t = tales[i];
-          const top = t.p.top - y;
-          const h = t.p.h;
-          let sp = 1;
-          if (!still && top < vh * 1.2 && top + h > 0) {
-            const at = readAt(h, vw, vh);
-            sp = t.float
-              ? smooth(clamp((at + vh * 0.5 - top) / (vh * 0.42)))
-              : smooth(clamp((at + vh * 0.34 - top) / (vh * 0.32)));
-          }
-          sp = Math.round(sp * 24) / 24;
-          if (sp === t.sp) continue;
-          t.sp = sp;
-          t.el.style.setProperty('--sp', sp.toFixed(3));
-        }
+        a.addEventListener('pointerenter', warm, { once: true });
+        a.addEventListener('focus', warm, { once: true });
       });
     },
   };
 }
 
-__exp.createCaptionRevealEffect = createCaptionRevealEffect;
-  },
-  "presentation/effects/cover-blur.effect.js": (__exp, __req) => {
-const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-
-function createCoverBlurEffect({ bus, scheduler }) {
-  return {
-    name: 'cover-blur',
-    init() {
-      const cvEl = document.querySelector('.cv');
-      const cvImg = document.querySelector('.cv__img');
-      if (!cvImg) return;
-
-      const cvBlur = document.querySelector('.cv__blur');
-      const cvTitle = document.querySelector('.cv__t');
-      let span = 0;
-      let lastProg = -1;
-
-      const measure = () => {
-        span = cvImg
-          ? Math.max(220, cvImg.getBoundingClientRect().height * 0.65)
-          : (cvEl ? Math.max(260, cvEl.getBoundingClientRect().height * 0.82) : 320);
-        lastProg = -1;
-      };
-
-      const render = ({ y, vh }) => {
-        if (scheduler.isStill()) {
-          if (lastProg !== 0) {
-            lastProg = 0;
-            if (cvBlur) cvBlur.style.opacity = '0';
-            if (cvTitle) cvTitle.style.opacity = '1';
-          }
-          return;
-        }
-        const s = span || Math.max(220, vh * 0.52);
-        const t = clamp(y / s, 0, 1);
-        if (t === lastProg) return;
-        lastProg = t;
-        if (cvBlur) cvBlur.style.opacity = clamp(t * 1.35, 0, 0.82).toFixed(3);
-        if (cvTitle) cvTitle.style.opacity = clamp(1 - t * 1.15, 0, 1).toFixed(3);
-      };
-
-      bus.on('layout:measure', measure);
-      bus.on('scroll:frame', render);
-      bus.on('mode:still', () => render(scheduler.state));
-    },
-  };
-}
-
-__exp.createCoverBlurEffect = createCoverBlurEffect;
+__exp.createPrefetchService = createPrefetchService;
   },
   "presentation/effects/ambient-light.effect.js": (__exp, __req) => {
-const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-
-function sampleStops(stops, y) {
-  let lo = 1;
-  let hi = stops.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (stops[mid][0] < y) lo = mid + 1;
-    else hi = mid;
-  }
-  const [y0, a] = stops[lo - 1];
-  const [y1, b] = stops[lo];
-  const t = y1 > y0 ? clamp((y - y0) / (y1 - y0)) : 0;
-  return [
-    Math.round(a[0] + (b[0] - a[0]) * t),
-    Math.round(a[1] + (b[1] - a[1]) * t),
-    Math.round(a[2] + (b[2] - a[2]) * t),
-  ];
-}
-
-function createAmbientLightEffect({ bus, scheduler }) {
+function createAmbientLightEffect({ bus }) {
   return {
     name: 'ambient-light',
     init() {
-      const rootEl = document.documentElement;
-      const ambientEl = document.querySelector('.ambient');
-      const barEl = document.querySelector('.bar');
+      const root = document.documentElement;
       const themeMeta = document.querySelector('meta[name="theme-color"]');
+      let lastHex = themeMeta ? themeMeta.content : '';
 
-      let stops = [];
-      let lastKey = '';
-      let lastMetaHex = '';
-      let lastMetaAt = -1e9;
-
-      const applyStaticGradient = docH => {
-        if (!stops.length) return;
-        const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
-        document.body.style.backgroundImage = `linear-gradient(to bottom,${stops.map(([y, c]) => `${css(c)} ${Math.round(y)}px`).join(',')})`;
-        document.body.style.backgroundSize = `100% ${docH}px`;
-        document.body.style.backgroundRepeat = 'no-repeat';
+      const applyColor = hex => {
+        if (!hex || hex === lastHex) return;
+        lastHex = hex;
+        root.style.setProperty('--ambient-bg', hex);
+        root.style.backgroundColor = hex;
+        document.body.style.backgroundColor = hex;
+        if (themeMeta) themeMeta.content = hex;
       };
 
-      const clearStaticGradient = () => {
-        document.body.style.backgroundImage = '';
-        document.body.style.backgroundSize = '';
-        document.body.style.backgroundRepeat = '';
-      };
-
-      const buildStops = plates => {
-        const lit = plates.filter(p => p.light);
-        if (!lit.length) return;
-
-        stops = [];
-        let last = -1e9;
-        for (let i = 0; i < lit.length; i++) {
-          const p = lit[i];
-          if (p.top - last < 60) continue;
-          last = p.top;
-          const c = hexToRgb(p.light);
-          const hold = p.h * 0.4;
-          stops.push([p.top + hold, c], [p.top + p.h - hold, c]);
-        }
-
-        const docH = scheduler.state.docH;
-        stops.unshift([0, stops[0][1]]);
-        stops.push([docH, stops[stops.length - 1][1]]);
-        lastKey = '';
-
-        if (scheduler.isStill()) applyStaticGradient(docH);
-        else clearStaticGradient();
-      };
-
-      const update = ({ y, vh }, syncMeta = false) => {
-        if (!stops.length) return;
-
-        const c = sampleStops(stops, y + vh * 0.45);
-        const key = `${c[0]},${c[1]},${c[2]}`;
-        const rgbCss = `rgb(${key})`;
-
-        if (key !== lastKey) {
-          lastKey = key;
-          if (ambientEl) ambientEl.style.backgroundColor = rgbCss;
-        }
-
-        const now = performance.now();
-        if (syncMeta || now - lastMetaAt >= 140) {
-          const hex = '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
-          if (hex !== lastMetaHex) {
-            lastMetaHex = hex;
-            lastMetaAt = now;
-            rootEl.style.backgroundColor = rgbCss;
-            document.body.style.backgroundColor = rgbCss;
-            if (barEl) barEl.style.setProperty('--bar-rgb', key);
-            if (themeMeta) themeMeta.content = hex;
-          }
-        }
-      };
-
-      bus.on('plates:measured', ({ plates }) => {
-        buildStops(plates);
-        update(scheduler.state, true);
-      });
-      bus.on('scroll:frame', state => update(state, false));
-      bus.on('scroll:idle', state => update(state, true));
-      bus.on('mode:still', ({ still }) => {
-        if (still) applyStaticGradient(scheduler.state.docH);
-        else clearStaticGradient();
+      bus.on('plate:active', ({ light }) => {
+        if (light) applyColor(light);
       });
     },
   };
@@ -922,134 +372,9 @@ function createAmbientLightEffect({ bus, scheduler }) {
 
 __exp.createAmbientLightEffect = createAmbientLightEffect;
   },
-  "presentation/effects/text-fx.effect.js": (__exp, __req) => {
-const DECODE_POOL = '一丁七万丈三上下与丑专且世丘业东丝丢两严丧个中丰串临丸丹为主丽举乃久么义之乌乍乎乏乐乔乖乘乙九也习乡书买乱乳了予争事二于云互五井亚些亡交亦产亨享京亭亮人亿什仁今介从仓他付仙代令以仪们仰仲件价任份仿企伊伍伏伐休众优伙会伞伟传伤伦伪伯估伴伸似但位低住体何余佛作你佣佩佳使来例供依侠侧侨侯侵便促俄俊俗保信修俯俱倍倒候借倦值倾假偏做停健偶偷傅傍储催傲像僧';
-
-function splitChars(el) {
-  if (el.dataset.fxSplit) return [...el.querySelectorAll('.ch')];
-  const text = el.textContent;
-  el.setAttribute('aria-label', text.trim());
-  el.textContent = '';
-
-  const units = [];
-  for (const c of text) {
-    if (units.length && /[，。、；：！？」』）》…—,.!?;:)]/.test(c)) units[units.length - 1] += c;
-    else if (units.length && /[「『（《(]$/.test(units[units.length - 1])) units[units.length - 1] += c;
-    else units.push(c);
-  }
-
-  const frag = document.createDocumentFragment();
-  const chars = units.map((c, i) => {
-    const s = document.createElement('span');
-    s.className = 'ch';
-    s.setAttribute('aria-hidden', 'true');
-    s.textContent = c;
-    s.style.setProperty('--i', i);
-    frag.appendChild(s);
-    return s;
-  });
-  el.appendChild(frag);
-  el.dataset.fxSplit = '1';
-  return chars;
-}
-
-function runDecode(el, { speed = 34, scramble = 5 } = {}) {
-  const chars = splitChars(el);
-  const finals = chars.map(c => c.dataset.c ?? (c.dataset.c = c.textContent));
-  el.classList.add('is-decoding');
-  let frame = 0;
-  cancelAnimationFrame(el._fx);
-  const t0 = performance.now();
-  const rnd = () => DECODE_POOL[(Math.random() * DECODE_POOL.length) | 0];
-
-  const step = now => {
-    const k = Math.floor((now - t0) / speed);
-    if (k === frame) { el._fx = requestAnimationFrame(step); return; }
-    frame = k;
-    let done = true;
-    for (let i = 0; i < chars.length; i++) {
-      const c = chars[i];
-      if (/\s|[，。、；：！？·—（）《》「」]/.test(finals[i])) {
-        c.textContent = finals[i];
-        c.classList.add('ok');
-        continue;
-      }
-      if (k >= i + scramble) {
-        c.textContent = finals[i];
-        c.classList.add('ok');
-      } else {
-        done = false;
-        c.classList.remove('ok');
-        c.textContent = (k >= i ? rnd() : '　') + finals[i].slice(1);
-      }
-    }
-    if (done) el.classList.remove('is-decoding');
-    else el._fx = requestAnimationFrame(step);
-  };
-  el._fx = requestAnimationFrame(step);
-}
-
-function createTextFxEffect({ bus, scheduler }) {
-  return {
-    name: 'text-fx',
-    init() {
-      if (scheduler.isStill()) return;
-      document.documentElement.classList.add('fx');
-
-      const play = el => {
-        const delay = parseFloat(el.dataset.fxDelay) || 0;
-        setTimeout(() => {
-          el.classList.add('is-in');
-          setTimeout(() => el.classList.add('is-done'), 1200);
-        }, delay);
-      };
-
-      const io = new IntersectionObserver(entries => {
-        for (let i = 0; i < entries.length; i++) {
-          const e = entries[i];
-          if (e.isIntersecting) {
-            play(e.target);
-            io.unobserve(e.target);
-          }
-        }
-      }, { rootMargin: '0px 0px -12% 0px' });
-
-      for (const el of document.querySelectorAll('[data-fx="tale"]')) {
-        el.style.setProperty('--n', splitChars(el).length);
-      }
-
-      const vh = scheduler.state.vh;
-      for (const el of document.querySelectorAll('[data-fx="ink"], [data-fx="rise"]')) {
-        splitChars(el);
-        const r = el.getBoundingClientRect();
-        if (el.dataset.fx === 'ink' || r.top < vh) requestAnimationFrame(() => play(el));
-        else io.observe(el);
-      }
-
-      bus.on('fx:decode', ({ el, opts }) => {
-        if (!el || scheduler.isStill()) return;
-        runDecode(el, opts);
-      });
-    },
-  };
-}
-
-__exp.createTextFxEffect = createTextFxEffect;
-  },
-  "presentation/effects/decor-engine.effect.js": (__exp, __req) => {
-const MOVE = {
-  fall: [11, 18, 'normal'],
-  drift: [13, 20, 'normal'],
-  rise: [7, 12, 'normal'],
-  tumble: [9, 16, 'alternate'],
-  bob: [4, 7, 'alternate'],
-  sway: [5, 8, 'alternate'],
-  breathe: [6, 11, 'alternate'],
-  glide: [14, 22, 'alternate'],
-};
-
-const seedOf = s => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
-const createRng = seed => () => {
+  "presentation/effects/decor.effect.js": (__exp, __req) => {
+const hash = s => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
+const makeRng = seed => () => {
   seed |= 0;
   seed = (seed + 0x6D2B79F5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -1057,22 +382,23 @@ const createRng = seed => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const turnOf = p => (
-  p.soft || p.m.move === 'glide'
-    ? 0
-    : ['fall', 'drift', 'tumble'].includes(p.m.move)
-      ? p.rot % 360
-      : p.sw * 0.25
-);
+const SLOTS = [
+  [4, 14], [91, 16],
+  [3, 34], [93, 38],
+  [5, 56], [92, 60],
+  [4, 78], [91, 82],
+  [14, 24], [84, 28],
+  [13, 68], [85, 72],
+];
 
-function createDecorEngineEffect({ bus, scheduler }) {
+function createDecorEffect() {
   return {
-    name: 'decor-engine',
+    name: 'decor',
     init() {
       const manifestEl = document.getElementById('decor-motifs');
       if (!manifestEl) return;
 
-      let motifs = {};
+      let motifs;
       try {
         motifs = JSON.parse(manifestEl.textContent || '{}');
       } catch {
@@ -1095,191 +421,100 @@ function createDecorEngineEffect({ bus, scheduler }) {
       const layer = document.createElement('div');
       layer.className = 'decor';
       layer.setAttribute('aria-hidden', 'true');
+
+      const rand = makeRng(hash(location.pathname));
+      const wide = innerWidth >= 1024;
+      const count = wide ? SLOTS.length : 8;
+      const totalW = kinds.reduce((s, k) => s + (motifs[k].w || 1), 0);
+      const pickKind = () => {
+        let t = rand() * totalW;
+        for (const k of kinds) {
+          t -= (motifs[k].w || 1);
+          if (t <= 0) return k;
+        }
+        return kinds[0];
+      };
+
+      const html = [];
+      for (let i = 0; i < count; i++) {
+        const k = pickKind();
+        const m = motifs[k];
+        const v = Math.floor(rand() * variants(k).length);
+        const [bx, by] = SLOTS[i];
+        const x = Math.max(1, Math.min(95, bx + (rand() - 0.5) * 4));
+        const y = Math.max(8, Math.min(90, by + (rand() - 0.5) * 6));
+        const baseSize = m.size ? (m.size[0] + rand() * (m.size[1] - m.size[0])) : 32;
+        const size = Math.round(Math.min(wide ? 58 : 38, baseSize * (wide ? 1.15 : 0.85)));
+        const rot = Math.round((rand() - 0.5) * 50);
+        const dur = (7 + rand() * 7).toFixed(1);
+        const delay = (-rand() * 10).toFixed(1);
+        const alpha = Math.min(0.42, (m.a || 0.25) * 0.82).toFixed(2);
+        const anim = m.move === 'sway' ? 'dc--sway' : m.move === 'breathe' ? 'dc--breathe' : 'dc--float';
+
+        html.push(
+          `<i class="dc ${anim}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${size}px;height:${size}px;--a:${alpha};--r:${rot}deg;--d:${dur}s;--dl:${delay}s"><svg><use href="#dc-${k}-${v}"/></svg></i>`
+        );
+      }
+
+      layer.innerHTML = html.join('');
       document.body.prepend(layer);
-
-      let items = [];
-      let bands = [];
-      let builtKey = '';
-      let moving = false;
-      let plateBoxes = [];
-
-      const updateActive = (y, vh) => {
-        if (scheduler.isStill()) return;
-        const mid = y + vh * 0.5;
-        const span = vh * 1.4;
-        for (let i = 0; i < items.length; i++) {
-          const it = items[i];
-          const on = Math.abs(it.cy - mid) < span;
-          if (on !== it.on) {
-            it.on = on;
-            it.el.classList.toggle('on', on);
-          }
-        }
-      };
-
-      const applyParallax = (y, vh, forceActive = false) => {
-        if (!moving) {
-          for (let i = 0; i < bands.length; i++) bands[i].el.style.transform = '';
-          return;
-        }
-        for (let i = 0; i < bands.length; i++) {
-          const b = bands[i];
-          const py = y * b.k;
-          if (Math.abs(py - b.y) < 0.5) continue;
-          b.y = py;
-          b.el.style.transform = `translate3d(0,${py.toFixed(1)}px,0)`;
-        }
-        if (forceActive) updateActive(y, vh);
-      };
-
-      const build = (force = false) => {
-        if (scheduler.isScrolling() && !force) return;
-        const { vw: W, vh, docH: H, y: Y } = scheduler.state;
-        const still = scheduler.isStill();
-        const key = `${W}x${Math.round(H / 40)}x${still ? 1 : 0}`;
-        if (!force && key === builtKey) return;
-        builtKey = key;
-
-        moving = !still;
-        layer.style.height = (moving ? vh : H) + 'px';
-
-        const rect = (el, pad) => {
-          const r = el.getBoundingClientRect();
-          return r.width ? [r.left - pad, r.top + Y - pad, r.right + pad, r.bottom + Y + pad] : null;
-        };
-
-        const pRects = plateBoxes.length
-          ? plateBoxes
-          : [...document.querySelectorAll('.plate__frame')].map(el => rect(el, 6)).filter(Boolean);
-
-        const blocks = [
-          ...pRects,
-          ...[...document.querySelectorAll('.cv__img, .hx, .bar')].map(el => rect(el, 6)).filter(Boolean),
-        ];
-        const words = [
-          ...pRects,
-          ...[...document.querySelectorAll('.vi, .vend, .vols, .foot, .dir, .cv__side, .pf__card')].map(el => rect(el, 14)).filter(Boolean),
-        ];
-        const hit = (list, x0, y0, x1, y1) => {
-          for (let i = 0; i < list.length; i++) {
-            const r = list[i];
-            if (x0 < r[2] && x1 > r[0] && y0 < r[3] && y1 > r[1]) return true;
-          }
-          return false;
-        };
-
-        const BAND = 700;
-        const seed = seedOf(location.pathname + W);
-        const per = (W * BAND) / (W < 700 ? 56000 : 96000);
-        const pickW = kinds.reduce((s, k) => s + motifs[k].w, 0);
-        const placed = [];
-
-        for (let b0 = 0, band = 0; b0 < H; b0 += BAND, band++) {
-          const rand = createRng(seed + band * 7919);
-          const pick = () => {
-            let t = rand() * pickW;
-            for (let i = 0; i < kinds.length; i++) {
-              t -= motifs[kinds[i]].w;
-              if (t <= 0) return kinds[i];
-            }
-            return kinds[0];
-          };
-          const want = Math.round(per * Math.min(1, (H - b0) / BAND));
-          let got = 0;
-          for (let tries = 0; got < want && tries < want * 8; tries++) {
-            const k = pick();
-            const m = motifs[k];
-            const z = 0.55 + rand() * 0.45;
-            const s = (m.size[0] + rand() * (m.size[1] - m.size[0])) * (m.soft ? 1 : 0.7 + z * 0.3) * (W >= 1024 ? 1.45 : 1);
-            const x = rand() * (W - s * 0.6) - s * 0.2;
-            const y = b0 + rand() * BAND - s / 2;
-            const v = Math.floor(rand() * variants(k).length);
-            const [d0, d1, dir] = MOVE[m.move];
-            const d = d0 + rand() * (d1 - d0);
-            const ph = rand();
-            const rot = (rand() < 0.5 ? -1 : 1) * (90 + rand() * 270);
-            const sw = (rand() - 0.5) * 60;
-            const cx = x + s / 2;
-            const cy = y + s / 2;
-            if (y < 0 || y + s > H) continue;
-            if (m.soft ? hit(blocks, cx - 4, cy - 4, cx + 4, cy + 4) : (hit(blocks, x, y, x + s, y + s) || hit(words, x, y, x + s, y + s))) continue;
-            const gap = m.soft ? 0 : Math.max(60, s * 1.6);
-            if (gap && placed.some(p => !p.soft && Math.hypot(p.cx - cx, p.cy - cy) < gap)) continue;
-            placed.push({ k, v, m, z, s, x, y, cx, cy, soft: m.soft, d, dir, ph, rot, sw });
-            got++;
-          }
-        }
-
-        const BANDS = 4;
-        const kOf = b => 0.2 + (1 - (0.55 + ((b + 0.5) / BANDS) * 0.45)) * 0.52;
-        bands = Array.from({ length: BANDS }, (_, b) => ({ k: kOf(b), el: document.createElement('div'), y: NaN }));
-        const html = bands.map(() => []);
-        const bandItems = bands.map(() => []);
-        items = [];
-
-        for (let i = 0; i < placed.length; i++) {
-          const p = placed[i];
-          const b = Math.min(BANDS - 1, Math.floor(((p.z - 0.55) / 0.45) * BANDS));
-          const k = bands[b].k;
-          const top = moving ? (p.y - p.cy * (1 + k) + vh * 0.5 * (1 + k)) : p.y;
-          html[b].push(
-            `<i class="dc${p.soft ? ' dc--soft' : ''}" style="left:${p.x.toFixed(0)}px;top:${top.toFixed(0)}px;width:${p.s.toFixed(0)}px;height:${p.s.toFixed(0)}px;--a:${(p.m.a * (0.55 + p.z * 0.45)).toFixed(2)};--r:${turnOf(p).toFixed(0)}deg"><i class="dc__m dc--${p.m.move}${p.sw < 0 && p.m.move === 'drift' ? ' dc--alt' : ''}" style="--d:${p.d.toFixed(1)}s;--dl:-${(p.ph * p.d).toFixed(1)}s;--dir:${p.dir}"><svg><use href="#dc-${p.k}-${p.v}"/></svg></i></i>`
-          );
-          const item = { cy: p.cy, on: false, el: null };
-          items.push(item);
-          bandItems[b].push(item);
-        }
-
-        layer.textContent = '';
-        for (let b = 0; b < BANDS; b++) {
-          bands[b].el.className = 'decor__band';
-          bands[b].el.innerHTML = html[b].join('');
-          layer.appendChild(bands[b].el);
-          const kids = bands[b].el.children;
-          for (let j = 0; j < kids.length; j++) bandItems[b][j].el = kids[j];
-        }
-
-        applyParallax(Y, vh, true);
-      };
-
-      bus.on('plates:measured', ({ plates }) => {
-        plateBoxes = plates.map(p => [p.left - 6, p.top - 6, p.right + 6, p.top + p.h + 54]);
-        scheduler.scheduleIdle(() => build());
-      });
-
-      bus.on('layout:changed', () => scheduler.scheduleIdle(() => build()));
-      bus.on('mode:still', () => build(true));
-      bus.on('scroll:frame', ({ y, vh }) => applyParallax(y, vh, false));
-      bus.on('scroll:idle', ({ y, vh }) => updateActive(y, vh));
-
-      scheduler.scheduleIdle(() => build());
     },
   };
 }
 
-__exp.createDecorEngineEffect = createDecorEngineEffect;
+__exp.createDecorEffect = createDecorEffect;
+  },
+  "presentation/effects/reveal.effect.js": (__exp, __req) => {
+function createRevealEffect() {
+  return {
+    name: 'reveal',
+    init() {
+      const targets = [...document.querySelectorAll('[data-reveal]')];
+      if (!targets.length) return;
+
+      if (typeof IntersectionObserver !== 'function') {
+        targets.forEach(el => el.classList.add('is-in'));
+        return;
+      }
+
+      const io = new IntersectionObserver(entries => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          e.target.classList.add('is-in');
+          io.unobserve(e.target);
+        }
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+
+      for (const el of targets) {
+        if (el.dataset.reveal === 'now') {
+          requestAnimationFrame(() => el.classList.add('is-in'));
+        } else {
+          io.observe(el);
+        }
+      }
+    },
+  };
+}
+
+__exp.createRevealEffect = createRevealEffect;
   },
   "app/runtime/entries/volume.entry.js": (__exp, __req) => {
 const { bootPage } = __req("app/runtime/kernel/registry.js");
+const { createPlateDeckService } = __req("app/runtime/services/plate-deck.service.js");
 const { createNavbarService } = __req("app/runtime/services/navbar.service.js");
-const { createMediaLoaderService } = __req("app/runtime/services/media-loader.service.js");
 const { createLightboxService } = __req("app/runtime/services/lightbox.service.js");
-const { createStackMotionEffect } = __req("presentation/effects/stack-motion.effect.js");
-const { createCaptionRevealEffect } = __req("presentation/effects/caption-reveal.effect.js");
-const { createCoverBlurEffect } = __req("presentation/effects/cover-blur.effect.js");
+const { createPrefetchService } = __req("app/runtime/services/prefetch.service.js");
 const { createAmbientLightEffect } = __req("presentation/effects/ambient-light.effect.js");
-const { createTextFxEffect } = __req("presentation/effects/text-fx.effect.js");
-const { createDecorEngineEffect } = __req("presentation/effects/decor-engine.effect.js");
+const { createDecorEffect } = __req("presentation/effects/decor.effect.js");
+const { createRevealEffect } = __req("presentation/effects/reveal.effect.js");
 bootPage([
+  createPlateDeckService,
   createNavbarService,
-  createStackMotionEffect,
-  createCaptionRevealEffect,
-  createCoverBlurEffect,
-  createAmbientLightEffect,
-  createMediaLoaderService,
   createLightboxService,
-  createTextFxEffect,
-  createDecorEngineEffect,
+  createPrefetchService,
+  createAmbientLightEffect,
+  createDecorEffect,
+  createRevealEffect,
 ]);
   }
 };

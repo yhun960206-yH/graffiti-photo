@@ -1,7 +1,6 @@
 /**
- * 应用层微服务 · 首页目录服务 (Directory Service)
- * 职责：手风琴卷册展开/收起、缩略图按需加载与失败重试、悬停预取目标卷册页，
- *      并通过 EventBus 通知封面背景服务（directory:select）与文字解码动效（fx:decode）。
+ * 应用层微服务 · 首页目录手风琴服务 (Directory Service)
+ * 职责：卷册展开/收起、缩略图按需加载与失败重试、悬停预取目标卷册，并通过 EventBus 通知封面背景服务。
  */
 
 function bindRetry(img) {
@@ -27,7 +26,7 @@ function prefetchPage(href) {
   document.head.appendChild(link);
 }
 
-export function createDirectoryService({ bus, scheduler }) {
+export function createDirectoryService({ bus }) {
   return {
     name: 'directory',
     init() {
@@ -56,30 +55,12 @@ export function createDirectoryService({ bus, scheduler }) {
         if (!open) return;
 
         loadStrip(panel);
-        const lede = panel.querySelector('.dir__lede');
-        if (lede) bus.emit('fx:decode', { el: lede });
-
         setTimeout(() => {
           const r = panel.getBoundingClientRect();
           if (r.bottom > innerHeight - 12) {
-            scrollBy({
-              top: r.bottom - innerHeight + 24,
-              behavior: scheduler.isStill() ? 'auto' : 'smooth',
-            });
+            scrollBy({ top: r.bottom - innerHeight + 24, behavior: 'smooth' });
           }
-        }, 420);
-      };
-
-      const expandAllForCapture = () => {
-        heads.forEach(btn => {
-          btn.setAttribute('aria-expanded', 'true');
-          const panel = document.getElementById(btn.getAttribute('aria-controls'));
-          if (panel) {
-            panel.classList.add('is-open');
-            panel.inert = false;
-            loadStrip(panel);
-          }
-        });
+        }, 380);
       };
 
       heads.forEach(btn => {
@@ -99,11 +80,6 @@ export function createDirectoryService({ bus, scheduler }) {
         const warm = () => loadStrip(document.getElementById(btn.getAttribute('aria-controls')));
         btn.addEventListener('pointerenter', warm, { once: true });
         btn.addEventListener('focus', warm, { once: true });
-      });
-
-      if (scheduler.isStill()) expandAllForCapture();
-      bus.on('mode:still', ({ still }) => {
-        if (still) expandAllForCapture();
       });
     },
   };

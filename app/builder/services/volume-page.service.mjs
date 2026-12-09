@@ -1,7 +1,6 @@
 /**
  * 应用层构建微服务 · 卷册画册页装配服务 (Volume Page Assembler)
- * 消费数据层的 media / copy / profile / contact，为每卷输出 series/<slug>.html，
- * 并仅嵌入该卷实际使用的背景插画 SVG（按页摇树裁剪）。
+ * 消费纯净数据层 DTO（v.gallery / v.photos），输出扁平 #plates > figure.plate 与原生响应式 srcset 图片。
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,59 +16,26 @@ import {
   renderSpeculationRules,
 } from './template.service.mjs';
 
-const FLOAT_LAYOUTS = new Set(['wide', 'cinema', 'emaki']);
-
-function renderPlate(v, entry, no, { layout, siteCopy, forceAr } = {}) {
-  const it = media.normalizeItem(entry);
-  const p = v.plates[it.n];
-  const ar = forceAr || it.ar || p.ar;
-  const urls = media.getImageUrls(v.slug, it.n, '../');
-  const altText = p.t || `${v.title} ${pad2(no)}`;
-  const titleText = p.t || '';
-  const eager = no <= 5;
+function renderPhotoCard(v, photo, stackIndex, siteCopy) {
+  const urls = media.getImageUrls(v.slug, photo.id, '../');
+  const altText = photo.title || `${v.title} ${pad2(photo.no)}`;
+  const eager = photo.no <= 4;
   const loadAttr = eager ? 'loading="eager"' : 'loading="lazy"';
-  const lit = media.getPlateLight(v.slug, it.n);
-
-  const img = `<img src="${urls.sm}" data-full="${urls.full}" alt="${esc(altText)}" ${loadAttr} decoding="async">`;
-  const frame = `<button class="plate__frame" type="button"${titleText ? ` data-title="${esc(titleText)}"` : ''} aria-label="${esc(siteCopy.volume.zoomAriaLabel)}">${img}</button>`;
-
-  const timePart = p.d
-    ? (p.d === v.date ? '' : p.d.startsWith(v.date + ' · ') ? p.d.slice(v.date.length + 3) : p.d)
+  const timePart = photo.date
+    ? (photo.date === v.date ? '' : photo.date.startsWith(v.date + ' · ') ? photo.date.slice(v.date.length + 3) : photo.date)
     : '';
-  const detail = [timePart, p.x].filter(Boolean).map(esc).join('　');
-  const isFloat = Boolean(p.s && FLOAT_LAYOUTS.has(layout));
-  const tale = p.s && !isFloat ? `<p class="tale" data-fx="tale">${esc(p.s)}</p>` : '';
+  const detail = [timePart, photo.exif].filter(Boolean).map(esc).join('　');
 
-  return {
-    tale,
-    html: `<figure class="plate${p.s ? ' has-tale' : ''}" data-no="${pad2(no)}"${lit ? ` data-light="${lit}"` : ''} style="--ar:${ar};--r:${media.round4(media.parseRatio(ar))};--pos:${it.pos || p.pos || '50% 50%'}">
+  const img = `<img src="${urls.sm}" srcset="${urls.sm} 900w, ${urls.full} 2400w" sizes="(max-width: 768px) 92vw, 72vw" data-full="${urls.full}" alt="${esc(altText)}" ${loadAttr} decoding="async">`;
+  const frame = `<button class="plate__frame" type="button"${photo.title ? ` data-title="${esc(photo.title)}"` : ''} aria-label="${esc(siteCopy.volume.zoomAriaLabel)}">${img}</button>`;
+  const story = photo.story ? `\n        <p class="tale" data-reveal>${esc(photo.story)}</p>` : '';
+
+  return `<figure class="plate${photo.story ? ' has-tale' : ''}" data-no="${pad2(photo.no)}"${photo.light ? ` data-light="${photo.light}"` : ''} style="--z:${stackIndex + 2};--ar:${photo.ar};--r:${photo.ratio};--pos:${photo.pos}">
         <div class="plate__body">
-          ${frame}${isFloat ? `\n          <p class="tale tale--float" data-fx="tale">${esc(p.s)}</p>` : ''}
-          <figcaption class="note">${p.t ? `<span class="note__t">${esc(p.t)}</span>` : ''}<span class="note__d">${detail}</span></figcaption>
-        </div>
-      </figure>`,
-  };
-}
-
-function renderSpread(v, s, nums, siteCopy) {
-  const make = (x, extra = {}) => renderPlate(v, x, nums[media.normalizeItem(x).n], { layout: s.layout, siteCopy, ...extra });
-  const wrapInner = list => list.map(q => q.html.replace('</figure>', q.tale ? `  ${q.tale}\n      </figure>` : '</figure>')).join('\n      ');
-
-  // 直接输出 <figure class="plate"> 为 #plates 的一级子元素，彻底去除 <section class="sp"> / .row / .pair 的 display:contents 包装，
-  // 让 iOS Safari WebKit 的 ScrollingTreeStickyNode 直接绑定到根滚动线程，杜绝粘性卡片颤动。
-  switch (s.layout) {
-    case 'screen':
-    case 'pair':
-      return wrapInner(s.plates.map(x => make(x)));
-    case 'emaki':
-      return s.plates.map(x => make(x, { forceAr: media.normalizeItem(x).ar || '2.35/1' }).html).join('\n      ');
-    default: {
-      const q = s.layout === 'scroll'
-        ? make(s.plates[0], { forceAr: media.normalizeItem(s.plates[0]).ar || '1/2' })
-        : make(s.plates[0]);
-      return q.html + (q.tale ? `\n      ${q.tale.replace('class="tale"', 'class="tale tale--side"')}` : '');
-    }
-  }
+          ${frame}
+          <figcaption class="note">${photo.title ? `<span class="note__t">${esc(photo.title)}</span>` : ''}<span class="note__d">${detail}</span></figcaption>
+        </div>${story}
+      </figure>`;
 }
 
 export function buildVolumePages(rootDir, dataset, assets) {
@@ -81,31 +47,33 @@ export function buildVolumePages(rootDir, dataset, assets) {
   const sealHtml = renderSeal(profile, '../');
 
   return volumes.map((v, idx) => {
-    const nums = media.getPlateNumbers(v);
-    const spreads = media.getSpreads(v);
     const prev = volumes[(idx - 1 + volumes.length) % volumes.length];
     const next = volumes[(idx + 1) % volumes.length];
     const coverUrls = media.getImageUrls(v.slug, v.cover, '../');
-    const coverLight = media.getPlateLight(v.slug, v.cover) || (v.dark ? '#17171a' : '#f2efe7');
-    const motifs = pickMotifs(v.decor || []);
+    const coverPhoto = v.photoMap.get(v.cover);
+    const coverLight = v.coverLight;
+    const motifs = pickMotifs(v.decor);
 
-    const bodyHtml = spreads.map(s => `\n      ${renderSpread(v, s, nums, siteCopy)}`).join('');
+    const cardsHtml = v.gallery
+      .map((photo, i) => `\n      ${renderPhotoCard(v, photo, i, siteCopy)}`)
+      .join('');
+    const endZ = v.gallery.length + 2;
 
-    const ledeHtml = v.lede ? `<p class="cv__lede">${esc(v.lede)}</p>\n        ` : '';
+    const ledeHtml = v.lede ? `<p class="cv__lede" data-reveal="now">${esc(v.lede)}</p>\n        ` : '';
     const desc = v.lede
       ? `${v.lede}　${profile.author}的摄影作品。`
-      : `${v.title} · ${v.date} · ${v.plateCount} 张 · ${profile.author}的摄影作品。`;
-    const ogDesc = v.lede || `${v.date} · ${v.plateCount} 张`;
+      : `${v.title} · ${v.date} · ${v.photoCount} 张 · ${profile.author}的摄影作品。`;
+    const ogDesc = v.lede || `${v.date} · ${v.photoCount} 张`;
     const essayHtml = (v.essay && v.essay.length)
-      ? `\n      <div class="vi__text">${v.essay.map(p => `<p>${esc(p)}</p>`).join('')}</div>`
+      ? `\n      <div class="vi__text" data-reveal>${v.essay.map(p => `<p>${esc(p)}</p>`).join('')}</div>`
       : '';
 
     const html = `<!DOCTYPE html>
-<html lang="${esc(siteCopy.lang)}" style="background-color:${esc(coverLight)}">
+<html lang="${esc(siteCopy.lang)}" style="--ambient-bg:${esc(coverLight)};background-color:${esc(coverLight)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- 由 app/builder/build.mjs 自动生成：修改图片数据请改 data/media/volumes.mjs，修改文案请改 data/copy/volumes/${v.slug}.md -->
+  <!-- 由 app/builder/build.mjs 自动生成：修改图片请改 data/media/volumes.mjs，修改文案请改 data/copy/volumes/${v.slug}.md -->
   <title>${esc(v.title)} · ${esc(profile.brand)}</title>
   <meta name="description" content="${esc(desc)}">
   <meta name="theme-color" content="${esc(coverLight)}">
@@ -120,24 +88,24 @@ export function buildVolumePages(rootDir, dataset, assets) {
   <script>document.documentElement.classList.add('js')</script>
   ${renderSpeculationRules()}
 </head>
-<body class="book${v.dark ? ' theme-night' : ''}" style="background-color:${esc(coverLight)};--ambient-bg:${esc(coverLight)}" data-decor="${(v.decor || []).join(' ')}">
+<body class="book${v.dark ? ' theme-night' : ''}" style="background-color:${esc(coverLight)}" data-cover-light="${esc(coverLight)}" data-decor="${v.decor.join(' ')}">
   <div class="ambient" aria-hidden="true"></div>
   <a class="skip" href="#plates">${esc(siteCopy.nav.skipToPlates)}</a>
   <header class="bar" data-bar>
     <a class="bar__home" href="../index.html#works">${esc(profile.brand)}</a>
-    <span class="bar__n" data-count>01 / ${pad2(v.plateCount)}</span>
+    <span class="bar__n" data-count>01 / ${pad2(v.photoCount)}</span>
   </header>
 
   <main>
     <section class="cv">
       <div class="cv__img">
-        <img class="cv__base" src="${coverUrls.full}" srcset="${coverUrls.sm} 900w, ${coverUrls.full} 2400w" sizes="(max-width: 768px) 100vw, 75vw" alt="${esc(v.plates[v.cover]?.t || v.title)}" style="object-position:${esc(v.coverPos || '50% 50%')}" fetchpriority="high" decoding="async">
-        <img class="cv__blur" src="${coverUrls.blur}" alt="" aria-hidden="true" style="object-position:${esc(v.coverPos || '50% 50%')}" fetchpriority="high" decoding="async">
+        <img class="cv__base" src="${coverUrls.full}" srcset="${coverUrls.sm} 900w, ${coverUrls.full} 2400w" sizes="(max-width: 768px) 100vw, 75vw" alt="${esc(coverPhoto?.title || v.title)}" style="object-position:${esc(v.coverPos)}" fetchpriority="high" decoding="async">
+        <img class="cv__blur" src="${coverUrls.blur}" alt="" aria-hidden="true" style="object-position:${esc(v.coverPos)}" fetchpriority="high" decoding="async">
       </div>
-      <h1 class="cv__t" data-fx="ink">${esc(v.title)}</h1>
+      <h1 class="cv__t" data-reveal="now">${esc(v.title)}</h1>
       <div class="cv__side">
         ${sealHtml}
-        ${ledeHtml}<div class="cv__meta"><p class="cv__date">${esc(v.date)}</p><p class="t-note">第${cnNum(v.no)}卷 · ${v.plateCount} 张</p></div>
+        ${ledeHtml}<div class="cv__meta"><p class="cv__date">${esc(v.date)}</p><p class="t-note">第${cnNum(v.no)}卷 · ${v.photoCount} 张</p></div>
       </div>
     </section>
 
@@ -145,11 +113,11 @@ export function buildVolumePages(rootDir, dataset, assets) {
       <p class="vi__meta t-note">${esc(v.gear)}</p>
     </section>
 
-    <div class="plates" id="plates">${bodyHtml}
-      <figure class="plate plate--end" data-light="${esc(coverLight)}">
+    <div class="plates" id="plates">${cardsHtml}
+      <figure class="plate plate--end" data-light="${esc(coverLight)}" style="--z:${endZ}">
         <div class="plate__body">
           <div class="plate__frame vend-card">
-            <img class="vend-card__bg" src="${coverUrls.blur}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="object-position:${esc(v.coverPos || '50% 50%')}">
+            <img class="vend-card__bg" src="${coverUrls.blur}" alt="" aria-hidden="true" loading="lazy" decoding="async" style="object-position:${esc(v.coverPos)}">
             <div class="vend-card__in">
               <div class="vend">
                 <div class="vend__head">
@@ -164,7 +132,7 @@ export function buildVolumePages(rootDir, dataset, assets) {
                   ${v.lede ? `<p class="vend__lede">${esc(v.lede)}</p>` : ''}
                 </div>
                 <div class="vend__meta">
-                  <p class="t-note">${[v.date, `${v.plateCount} 张`, v.gear || `摄影 ${profile.author}`].map(esc).join(' · ')}</p>
+                  <p class="t-note">${[v.date, `${v.photoCount} 张`, v.gear || `摄影 ${profile.author}`].map(esc).join(' · ')}</p>
                   <p class="t-note">${esc(contactSvc.getCopyrightText(year))}</p>
                 </div>
               </div>
@@ -173,12 +141,12 @@ export function buildVolumePages(rootDir, dataset, assets) {
                   <a class="vols__item vols__item--prev" href="${prev.slug}.html">
                     <span class="vols__k"><span class="vols__arr" aria-hidden="true">←</span> ${esc(siteCopy.volume.prevLabel)} · 第${cnNum(prev.no)}卷</span>
                     <span class="vols__t">${esc(prev.title)}</span>
-                    <span class="vols__m">${esc(prev.date)} · ${prev.plateCount} 张</span>
+                    <span class="vols__m">${esc(prev.date)} · ${prev.photoCount} 张</span>
                   </a>
                   <a class="vols__item vols__item--next" href="${next.slug}.html">
                     <span class="vols__k">${esc(siteCopy.volume.nextLabel)} · 第${cnNum(next.no)}卷 <span class="vols__arr" aria-hidden="true">→</span></span>
                     <span class="vols__t">${esc(next.title)}</span>
-                    <span class="vols__m">${esc(next.date)} · ${next.plateCount} 张</span>
+                    <span class="vols__m">${esc(next.date)} · ${next.photoCount} 张</span>
                   </a>
                 </nav>
                 <footer class="foot"><a href="../index.html">← ${esc(profile.brand)}首页</a><span class="foot__sep" aria-hidden="true">·</span><a href="../index.html#works">${esc(siteCopy.nav.allWorksDirectory)}</a></footer>
@@ -207,6 +175,6 @@ export function buildVolumePages(rootDir, dataset, assets) {
 `;
 
     writeFileSync(join(outDir, `${v.slug}.html`), html, 'utf8');
-    return { slug: v.slug, title: v.title, count: v.plateCount, motifCount: Object.keys(motifs).length };
+    return { slug: v.slug, title: v.title, count: v.photoCount, motifCount: Object.keys(motifs).length };
   });
 }

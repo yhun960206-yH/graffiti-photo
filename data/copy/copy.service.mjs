@@ -1,6 +1,6 @@
 /**
  * 数据层微服务 · 文案服务 (Copy Data Service)
- * 职责：解析 data/copy/volumes/<slug>.md、提供全站公共文案、执行文案与版面字数校验。
+ * 职责：解析 data/copy/volumes/<slug>.md、提供全站公共文案、执行文案校对。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -22,7 +22,7 @@ export function getSiteCopy() {
 }
 
 export function parseVolumeCopy(markdown, file = '') {
-  const res = { title: '', lede: '', essay: [], plates: {}, drafts: new Set(), warn: [] };
+  const res = { title: '', lede: '', essay: [], photos: {}, drafts: new Set(), warn: [] };
   const lines = markdown.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n');
   let mode = 'head';
   let cur = null;
@@ -48,19 +48,19 @@ export function parseVolumeCopy(markdown, file = '') {
     const heading = line.match(/^##\s*(\d+)\s*(.*)$/);
     if (heading) {
       if (mode === 'essay') { flushPara(); res.essay = essay; }
-      mode = 'plate';
-      let t = heading[2].trim();
-      const draft = t.endsWith(DRAFT_TAG);
-      if (draft) t = t.slice(0, -DRAFT_TAG.length).trim();
-      cur = { n: Number(heading[1]), t, s: [] };
-      res.plates[cur.n] = cur;
-      if (draft) res.drafts.add(cur.n);
+      mode = 'photo';
+      let title = heading[2].trim();
+      const draft = title.endsWith(DRAFT_TAG);
+      if (draft) title = title.slice(0, -DRAFT_TAG.length).trim();
+      cur = { id: Number(heading[1]), title, story: [] };
+      res.photos[cur.id] = cur;
+      if (draft) res.drafts.add(cur.id);
       continue;
     }
 
-    if (mode === 'plate') {
+    if (mode === 'photo') {
       if (!line || line.startsWith('![') || line === '---') continue;
-      cur.s.push(line);
+      cur.story.push(line);
       continue;
     }
 
@@ -90,7 +90,7 @@ export function parseVolumeCopy(markdown, file = '') {
   }
 
   if (mode === 'essay') { flushPara(); res.essay = essay; }
-  for (const p of Object.values(res.plates)) p.s = p.s.join('');
+  for (const p of Object.values(res.photos)) p.story = p.story.join('');
   if (!res.title) res.warn.push(`${file}：没有找到「卷名：」`);
   return res;
 }
@@ -103,7 +103,7 @@ export function loadVolumeCopy(slug, dir = VOLUMES_COPY_DIR) {
       title: slug,
       lede: '',
       essay: [],
-      plates: {},
+      photos: {},
       drafts: new Set(),
       warn: [`data/copy/volumes/${slug}.md 不存在`],
     };
@@ -122,17 +122,20 @@ export function applyVolumeCopy(volumes, dir = VOLUMES_COPY_DIR) {
     if (copy.title) v.title = copy.title;
     v.lede = copy.lede || '';
     v.essay = copy.essay || [];
-    for (const [n, p] of Object.entries(copy.plates)) {
-      if (!v.plates[n]) {
-        copy.warn.push(`图 ${pad2(n)}：文案里有，但图片元数据里没有这张图`);
+
+    for (const [idStr, item] of Object.entries(copy.photos)) {
+      const target = v.photoMap.get(Number(idStr));
+      if (!target) {
+        copy.warn.push(`图 ${pad2(idStr)}：文案里有，但图片元数据里没有这张图`);
         continue;
       }
-      v.plates[n].t = p.t;
-      if (p.s) v.plates[n].s = p.s;
-      else delete v.plates[n].s;
+      target.title = item.title;
+      target.story = item.story;
     }
-    for (const n of Object.keys(v.plates)) {
-      if (!copy.plates[n]) copy.warn.push(`图 ${pad2(n)}：文案里没有这张图`);
+    for (const photo of v.photos) {
+      if (!copy.photos[photo.id]) {
+        copy.warn.push(`图 ${pad2(photo.id)}：文案里没有这张图`);
+      }
     }
     report.push({ v, drafts: copy.drafts, warn: copy.warn });
   }
@@ -141,27 +144,20 @@ export function applyVolumeCopy(volumes, dir = VOLUMES_COPY_DIR) {
 
 const visibleLen = s => [...(s || '')].filter(c => !/\s/.test(c)).length;
 
-export function lintVolumeCopy(v, layoutOf) {
+export function lintVolumeCopy(v) {
   const out = {};
   const add = (k, msg) => (out[k] = out[k] || []).push(msg);
   if (!v.title) add('title', '没有卷名');
   if (visibleLen(v.title) > 8) add('title', `卷名 ${visibleLen(v.title)} 字，封面上竖排会很挤（建议 8 字以内）`);
   if (v.lede && visibleLen(v.lede) > 40) add('lede', `简介 ${visibleLen(v.lede)} 字，偏长（建议 40 字以内）`);
-  for (const [n, p] of Object.entries(v.plates)) {
-    const where = layoutOf(Number(n));
-    const tl = visibleLen(p.t);
-    if (where === 'screen' && tl > 6) add(n, `标题 ${tl} 字：手机端建议 6 字以内`);
-    else if (tl > 10) add(n, `标题 ${tl} 字，偏长（建议 10 字以内）`);
-    if (p.s) {
-      const sl = visibleLen(p.s);
-      if (['wide', 'cinema', 'emaki'].includes(where) && sl > 30) {
-        add(n, `故事 ${sl} 字：浮在宽幅图上，建议 30 字以内`);
-      } else if (sl > 60) {
-        add(n, `故事 ${sl} 字，偏长（建议 60 字以内）`);
-      }
+  for (const p of v.photos) {
+    const tl = visibleLen(p.title);
+    if (tl > 10) add(p.id, `标题 ${tl} 字，偏长（建议 10 字以内）`);
+    if (p.story && visibleLen(p.story) > 60) {
+      add(p.id, `故事 ${visibleLen(p.story)} 字，偏长（建议 60 字以内）`);
     }
-    if (!where) {
-      add(n, Number(n) === v.cover ? 'i:这张只用作封面' : '这张图没有排进版式，网页上看不到');
+    if (p.coverOnly) {
+      add(p.id, 'i:这张只用作封面');
     }
   }
   return out;
@@ -172,10 +168,9 @@ export function serializeVolumeCopy(v, { draft = true } = {}) {
   const out = [`<!-- ${v.title} · 文案 -->`, HELP_HEADER, '', `卷名：${v.title}`, `简介${d}：${v.lede || ''}`, `正文${d}：`];
   (v.essay || []).forEach((p, i) => { if (i) out.push(''); out.push(p); });
   out.push('', '---');
-  for (const n of Object.keys(v.plates).map(Number).sort((a, b) => a - b)) {
-    const p = v.plates[n];
-    out.push('', `## ${pad2(n)} ${p.t || ''}${d}`, `![](../../../images/series/${v.slug}/sm-${pad2(n)}.jpg)`);
-    if (p.s) out.push(p.s);
+  for (const p of [...v.photos].sort((a, b) => a.id - b.id)) {
+    out.push('', `## ${pad2(p.id)} ${p.title || ''}${d}`, `![](../../../images/series/${v.slug}/sm-${pad2(p.id)}.jpg)`);
+    if (p.story) out.push(p.story);
   }
   return out.join('\n') + '\n';
 }

@@ -1,8 +1,8 @@
 @layer parts {
-  .is-measuring .plate { position: relative !important; top: auto !important; }
   .plate {
     margin: 0;
-    padding-bottom: var(--capspace, 48px);
+    padding-bottom: 48px;
+    z-index: var(--z, 2);
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
@@ -11,8 +11,8 @@
   .plate__body { position: relative; }
 
   /* 卡片主体：
-   * - 滑入与当前阅读态全程保持 scale(1) translate3d(0,0,0)（零 translateY 突跳、零小数 rotate 边缘锯齿、零动态 will-change 升降层抖动）；
-   * - 仅在卡片已静止吸顶并被下一张盖住后，才由 GPU 合成器平滑退远缩放与压暗。 */
+   * - 滑入与当前阅读态全程保持 scale(1) translate3d(0,0,0)（1:1 紧跟手指，零位移跳动、零斜边闪烁）；
+   * - 仅在卡片已经吸顶静止并被后续卡片盖住后，由 GPU 合成器平滑缩放退远与压暗。 */
   .plate__frame {
     position: relative;
     display: block;
@@ -20,7 +20,7 @@
     aspect-ratio: var(--ar);
     overflow: hidden;
     background: var(--paper-2);
-    border-radius: var(--rs, var(--r-img));
+    border-radius: var(--r-img);
     transform-origin: 50% 50%;
     contain: layout paint;
     transform: scale(1) translate3d(0, 0, 0);
@@ -36,7 +36,6 @@
     transform: scale(.92) translate3d(0, 0, 0);
   }
 
-  /* 压暗遮罩：纯 GPU opacity 过渡 */
   .plate__frame::after {
     content: "";
     position: absolute;
@@ -57,7 +56,6 @@
     object-position: var(--pos, 50% 50%);
   }
 
-  /* 被两层以上卡片遮挡时纯 GPU 隐去，不切换 visibility 避免回滑重建图层 */
   .plate.is-deep { opacity: .45; }
   .plate.is-buried {
     opacity: 0;
@@ -68,7 +66,7 @@
     pointer-events: none;
   }
 
-  /* 图注：固定落在卡框正下方，纯 GPU opacity 淡入淡出，零滚动位移跳动与 text-shadow 重绘 */
+  /* 图注：固定落在卡框正下方，纯 GPU opacity 淡入淡出 */
   .note {
     position: absolute;
     left: 0;
@@ -79,13 +77,11 @@
     opacity: 1;
     transition: opacity .36s ease;
   }
-  .js .plate:not(.is-settled) .note,
   .js .plate.is-covered .note,
   .js .plate.is-deep .note,
   .js .plate.is-buried .note {
     opacity: 0;
   }
-
   .note__t {
     display: flex;
     align-items: baseline;
@@ -98,18 +94,20 @@
     color: var(--ink);
     white-space: nowrap;
   }
-  .note__n { font-family: var(--f-sans); font-weight: 300; font-size: 10px; letter-spacing: .16em; opacity: .75; }
   .note__d {
     display: block;
-    margin-top: 0;
-    font-size: 8px;
+    margin-top: 2px;
+    font-size: 9px;
     line-height: 1.5;
-    letter-spacing: .1em;
+    letter-spacing: .12em;
     color: var(--mute);
-    opacity: .56;
+    opacity: .62;
+    font-variant-numeric: tabular-nums;
   }
 
   .tale {
+    margin: 20px auto 0;
+    max-width: 34em;
     font-family: var(--f-serif);
     font-weight: 300;
     font-size: 14px;
@@ -118,47 +116,9 @@
     color: var(--ink-soft);
     text-wrap: pretty;
   }
-  .tale--side { margin-top: 18px; max-width: 30em; }
-  .plate > .tale { margin-top: calc(var(--capspace, 64px) + 16px); }
-  .plate:has(> .tale) { padding-bottom: 36px; }
-  .tale--float {
-    position: absolute;
-    top: 12px;
-    right: var(--gutter);
-    z-index: 2;
-    max-width: 70%;
-    margin: 0;
-    padding: 0;
-    text-align: right;
-    font-size: 12px;
-    line-height: 1.85;
-    color: #fff;
-    text-shadow: 0 0 18px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .3);
-    pointer-events: none;
-  }
+  .plate > .tale { margin-top: 56px; }
+  .plate:has(> .tale) { padding-bottom: 24px; }
   @media (min-width: 1024px) {
     .tale { font-size: 15px; }
-    .tale--float {
-      top: 8%;
-      right: 4%;
-      max-width: none;
-      max-height: 76%;
-      writing-mode: vertical-rl;
-      text-align: left;
-      font-size: clamp(13px, 1vw, 16px);
-      letter-spacing: .3em;
-      line-height: 2.1;
-    }
-  }
-}
-
-@layer motion {
-  .fx .tale .ch {
-    --k: clamp(0, calc((var(--sp, 1) * (var(--n) + 12) - var(--i)) / 12), 1);
-    opacity: var(--k);
-    transform: translateY(calc((1 - var(--k)) * .7em));
-  }
-  .fx .tale--side .ch {
-    transform: translate(calc((1 - var(--k)) * -.4em), calc((1 - var(--k)) * .7em));
   }
 }

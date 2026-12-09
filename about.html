@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" style="background-color:#121215">
+<html lang="zh-CN" style="--ambient-bg:#121215;background-color:#121215">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,11 +14,11 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="fonts/serif.woff2?v=27a19901" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="fonts/sans.woff2?v=6fea34f6" crossorigin>
-  <link rel="stylesheet" href="assets/profile.css?v=33492cfa">
+  <link rel="stylesheet" href="assets/profile.css?v=bb929c93">
   <script>document.documentElement.classList.add('js')</script>
   <script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"*"},{"not":{"href_matches":"#*"}}]},"eagerness":"moderate"}]}</script>
 </head>
-<body class="theme-night profile-page" data-decor="mote blossom bokeh">
+<body class="theme-night profile-page" style="background-color:#121215" data-decor="mote blossom bokeh">
   <header class="bar" data-bar>
     <a class="bar__home" href="index.html">涂鸦</a>
     <a href="index.html#works">作品</a>
@@ -34,12 +34,12 @@
           <span class="seal pf__seal" aria-hidden="true"><span>涂</span><span>鸦</span></span>
           <span class="pf__label">摄影师 · 落款</span>
         </div>
-        <h1 class="pf__name" id="pf-name" data-fx="ink">涂鸦</h1>
+        <h1 class="pf__name" id="pf-name" data-reveal="now">涂鸦</h1>
       </aside>
 
       <section class="pf__right" aria-label="个人简介">
         <p class="pf__eyebrow">PROFILE</p>
-        <p class="pf__bio" data-fx="rise" data-fx-delay="360">喜欢二次元、人像以及风景</p>
+        <p class="pf__bio" data-reveal="now" style="--reveal-delay:140ms">喜欢二次元、人像以及风景</p>
 
         <ul class="pf__tags" aria-label="偏好方向">
           <li><span>01</span>二次元</li>
@@ -86,6 +86,6 @@
   </footer>
 
   <script type="application/json" id="decor-motifs">{"mote":{"move":"rise","size":[5,11],"w":6,"a":0.85,"svg":"<defs><radialGradient id=\"g-mote\"><stop offset=\"0\" stop-color=\"#f3d79c\"/><stop offset=\"1\" stop-color=\"#f3d79c\" stop-opacity=\"0\"/><\/radialGradient><\/defs><circle cx=\"50\" cy=\"50\" r=\"50\" fill=\"url(#g-mote)\"/>"},"blossom":{"move":"fall","size":[16,28],"w":3,"a":0.9,"svg":"<ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(0 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(72 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(144 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(216 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(288 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"#f4dc9a\"/>"},"bokeh":{"move":"breathe","size":[36,88],"w":4,"a":0.9,"soft":true,"svg":["<defs><radialGradient id=\"g-bk1\"><stop offset=\"0\" stop-color=\"#ffe7a8\" stop-opacity=\".42\"/><stop offset=\".68\" stop-color=\"#ffe7a8\" stop-opacity=\".22\"/><stop offset=\".88\" stop-color=\"#fff3cf\" stop-opacity=\".34\"/><stop offset=\"1\" stop-color=\"#ffe7a8\" stop-opacity=\"0\"/><\/radialGradient><\/defs><circle cx=\"50\" cy=\"50\" r=\"46\" fill=\"url(#g-bk1)\"/>","<defs><radialGradient id=\"g-bk2\"><stop offset=\"0\" stop-color=\"#ffd2a6\" stop-opacity=\".36\"/><stop offset=\".72\" stop-color=\"#ffd2a6\" stop-opacity=\".18\"/><stop offset=\".9\" stop-color=\"#ffe8cc\" stop-opacity=\".28\"/><stop offset=\"1\" stop-color=\"#ffd2a6\" stop-opacity=\"0\"/><\/radialGradient><\/defs><circle cx=\"50\" cy=\"50\" r=\"44\" fill=\"url(#g-bk2)\"/>"]}}</script>
-  <script src="assets/profile.js?v=9fbd9f7b" defer></script>
+  <script src="assets/profile.js?v=9abfbf24" defer></script>
 </body>
 </html>

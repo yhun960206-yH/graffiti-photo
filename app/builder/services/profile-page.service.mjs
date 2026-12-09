@@ -43,7 +43,7 @@ export function buildProfilePage(rootDir, dataset, assets) {
   });
 
   const html = `<!DOCTYPE html>
-<html lang="${esc(siteCopy.lang)}" style="background-color:${esc(profile.themeColor)}">
+<html lang="${esc(siteCopy.lang)}" style="--ambient-bg:${esc(profile.themeColor)};background-color:${esc(profile.themeColor)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -61,7 +61,7 @@ export function buildProfilePage(rootDir, dataset, assets) {
   <script>document.documentElement.classList.add('js')</script>
   ${renderSpeculationRules()}
 </head>
-<body class="theme-night profile-page" data-decor="${profile.decor.join(' ')}">
+<body class="theme-night profile-page" style="background-color:${esc(profile.themeColor)}" data-decor="${profile.decor.join(' ')}">
   <header class="bar" data-bar>
     <a class="bar__home" href="index.html">${esc(profile.brand)}</a>
     <a href="index.html#works">${esc(siteCopy.nav.works)}</a>
@@ -77,12 +77,12 @@ export function buildProfilePage(rootDir, dataset, assets) {
           ${renderSeal(profile, '', 'pf__seal', false)}
           <span class="pf__label">${esc(profile.roleLabel)}</span>
         </div>
-        <h1 class="pf__name" id="pf-name" data-fx="ink">${esc(profile.author)}</h1>
+        <h1 class="pf__name" id="pf-name" data-reveal="now">${esc(profile.author)}</h1>
       </aside>
 
       <section class="pf__right" aria-label="个人简介">
         <p class="pf__eyebrow">${esc(siteCopy.profile.eyebrow)}</p>
-        <p class="pf__bio" data-fx="rise" data-fx-delay="360">${esc(profile.bio)}</p>
+        <p class="pf__bio" data-reveal="now" style="--reveal-delay:140ms">${esc(profile.bio)}</p>
 
         <ul class="pf__tags" aria-label="偏好方向">
 ${tagsHtml}

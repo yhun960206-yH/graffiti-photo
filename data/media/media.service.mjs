@@ -1,7 +1,7 @@
 /**
  * 数据层微服务 · 图片服务 (Media Data Service)
- * 职责：管理全部摄影卷册、单张图片元数据、OKLab 光照底色、边缘采样色与响应式封面匹配。
- * 约束：纯数据查询与计算，不触碰任何 DOM 或页面排版模板。
+ * 职责：管理全部摄影卷册、纯净照片元数据、OKLab 主色调、边缘采样色与响应式封面匹配。
+ * 原则：纯数据契约（DTO），零排版指令、零 DOM/样式耦合。
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,12 +20,8 @@ export function parseRatio(ar) {
 
 export const round4 = x => Math.round(x * 10000) / 10000;
 
-export function normalizeItem(x) {
-  return typeof x === 'object' && x !== null ? x : { n: x };
-}
-
 export function getHeroCover() {
-  return { ...HERO_COVER };
+  return { ...HERO_COVER, decor: [...(HERO_COVER.decor || [])] };
 }
 
 export function getUpcoming() {
@@ -36,95 +32,32 @@ export function getLightingMap() {
   return LIGHTING;
 }
 
-export function getPlateLight(slug, plateNo) {
-  return LIGHTING[slug]?.plates?.[String(plateNo)] || '';
+export function getPhotoLight(slug, photoId) {
+  return LIGHTING[slug]?.plates?.[String(photoId)] || '';
 }
 
-export function getPlateEdge(slug, plateNo) {
-  return LIGHTING[slug]?.edges?.[String(plateNo)] || null;
+export function getPhotoEdge(slug, photoId) {
+  return LIGHTING[slug]?.edges?.[String(photoId)] || null;
 }
 
 export function isDarkVolume(volume) {
-  return Boolean(LIGHTING[volume.slug]?.night || volume.theme === 'night');
+  return Boolean(LIGHTING[volume.slug]?.night ?? true);
 }
 
-export function getPlateRatio(volume, plateNo) {
-  const edge = getPlateEdge(volume.slug, plateNo);
+export function getPhotoRatio(volume, photoId) {
+  const edge = getPhotoEdge(volume.slug, photoId);
   if (edge && edge.r) return edge.r;
-  return parseRatio(volume.plates[plateNo]?.ar);
+  const p = volume.photoMap?.get(photoId) || volume.photos.find(x => x.id === photoId);
+  return parseRatio(p?.ar);
 }
 
-export function getImageUrls(slug, plateNo, prefix = '') {
-  const id = pad2(plateNo);
+export function getImageUrls(slug, photoId, prefix = '') {
+  const id = pad2(photoId);
   return {
     full: `${prefix}images/series/${slug}/${id}.jpg`,
     sm: `${prefix}images/series/${slug}/sm-${id}.jpg`,
-    glow: `${prefix}images/series/${slug}/glow-${id}.webp`,
     blur: `${prefix}images/series/${slug}/blur-${id}.webp`,
   };
-}
-
-/**
- * 若卷册未手写 spreads，按画面比例自动编排版式序列
- */
-export function getSpreads(volume) {
-  if (volume.spreads) return volume.spreads;
-  const ns = Object.keys(volume.plates).map(Number).filter(n => n !== volume.cover);
-  const out = [];
-  let i = 0;
-  let side = 0;
-  while (i < ns.length) {
-    const r = parseRatio(volume.plates[ns[i]].ar);
-    const r1 = ns[i + 1] && parseRatio(volume.plates[ns[i + 1]].ar);
-    const r2 = ns[i + 2] && parseRatio(volume.plates[ns[i + 2]].ar);
-    if (r >= 2) {
-      const run = [];
-      while (i < ns.length && parseRatio(volume.plates[ns[i]].ar) >= 2) run.push(ns[i++]);
-      out.push({ layout: run.length > 1 ? 'emaki' : 'cinema', plates: run });
-      continue;
-    }
-    if (r >= 1.7) { out.push({ layout: 'wide', plates: [ns[i++]] }); continue; }
-    if (r < 0.8 && r1 && r1 < 0.8 && r2 && r2 < 0.8) {
-      out.push({ layout: 'screen', plates: ns.slice(i, i + 3) });
-      i += 3;
-      continue;
-    }
-    if (r1 && out.length % 3 === 1) {
-      out.push({ layout: 'pair', plates: [ns[i], ns[i + 1]] });
-      i += 2;
-      continue;
-    }
-    out.push(
-      r < 0.8 && out.length % 4 === 2
-        ? { layout: 'scroll', plates: [ns[i++]] }
-        : { layout: 'single', align: ['l', 'r', 'c'][side++ % 3], plates: [ns[i++]] }
-    );
-  }
-  return out;
-}
-
-/**
- * 计算卷册中每张照片的阅读顺序编号（封面恒为 1，其余按 spreads 顺序）
- */
-export function getPlateNumbers(volume) {
-  const map = { [volume.cover]: 1 };
-  let seq = 2;
-  for (const s of getSpreads(volume)) {
-    for (const entry of s.plates) {
-      const n = normalizeItem(entry).n;
-      if (!(n in map)) map[n] = seq++;
-    }
-  }
-  return map;
-}
-
-export function getOrderedPlateIds(volume) {
-  const nums = getPlateNumbers(volume);
-  return Object.keys(nums).map(Number).sort((a, b) => nums[a] - nums[b]);
-}
-
-export function countPlates(volume) {
-  return Object.keys(volume.plates).length;
 }
 
 /**
@@ -132,64 +65,98 @@ export function countPlates(volume) {
  */
 export function pickAdaptiveCover(volume, wantLandscape) {
   const f = volume.feature || { plate: volume.cover };
+  const byId = id => volume.photoMap.get(id);
   const matches = wantLandscape ? (r => r > 1.05) : (r => r < 0.95);
-  const finish = (n, pos, matched) => {
-    const edge = getPlateEdge(volume.slug, n);
+
+  const finish = (id, pos, matched) => {
+    const edge = getPhotoEdge(volume.slug, id);
     return {
-      n,
+      id,
       pos,
-      ar: round4(getPlateRatio(volume, n)),
+      ar: round4(getPhotoRatio(volume, id)),
       fit: matched ? 'cover' : (wantLandscape ? 'right' : 'top'),
       edge: edge ? (wantLandscape ? edge.l : edge.b).join(',') : '',
-      light: getPlateLight(volume.slug, n),
-      urls: getImageUrls(volume.slug, n),
+      light: getPhotoLight(volume.slug, id),
+      urls: getImageUrls(volume.slug, id),
     };
   };
 
-  if (!wantLandscape && f.plateM && volume.plates[f.plateM]) {
-    return finish(f.plateM, f.posM || volume.plates[f.plateM].pos || '50% 35%', matches(getPlateRatio(volume, f.plateM)));
+  if (!wantLandscape && f.plateM && byId(f.plateM)) {
+    return finish(f.plateM, f.posM || byId(f.plateM).pos || '50% 35%', matches(getPhotoRatio(volume, f.plateM)));
   }
-  if (f.plate && volume.plates[f.plate] && matches(getPlateRatio(volume, f.plate))) {
-    return finish(f.plate, f.pos || volume.plates[f.plate].pos || '50% 38%', true);
+  if (f.plate && byId(f.plate) && matches(getPhotoRatio(volume, f.plate))) {
+    return finish(f.plate, f.pos || byId(f.plate).pos || '50% 38%', true);
   }
-  if (volume.cover && volume.plates[volume.cover] && matches(getPlateRatio(volume, volume.cover))) {
-    return finish(volume.cover, volume.coverPos || volume.plates[volume.cover].pos || '50% 35%', true);
+  if (volume.cover && byId(volume.cover) && matches(getPhotoRatio(volume, volume.cover))) {
+    return finish(volume.cover, volume.coverPos || byId(volume.cover).pos || '50% 35%', true);
   }
 
-  const nums = getPlateNumbers(volume);
-  const ordered = Object.keys(volume.plates)
-    .map(Number)
-    .sort((a, b) => (nums[a] ?? 999) - (nums[b] ?? 999) || a - b);
-
-  let hit = ordered.find(n => matches(getPlateRatio(volume, n)));
+  const ordered = volume.photos.map(p => p.id);
+  let hit = ordered.find(id => matches(getPhotoRatio(volume, id)));
   if (hit) {
-    const pos = (hit === f.plate && f.pos) || (hit === volume.cover && volume.coverPos) || volume.plates[hit].pos || '50% 38%';
+    const pos = (hit === f.plate && f.pos) || (hit === volume.cover && volume.coverPos) || byId(hit).pos || '50% 38%';
     return finish(hit, pos, true);
   }
 
-  if (!wantLandscape) hit = ordered.find(n => getPlateRatio(volume, n) <= 1.05);
+  if (!wantLandscape) hit = ordered.find(id => getPhotoRatio(volume, id) <= 1.05);
   const chosen = hit || f.plate || volume.cover || ordered[0];
-  const pos = (chosen === f.plate && f.pos) || (chosen === volume.cover && volume.coverPos) || volume.plates[chosen].pos || '50% 38%';
+  const pos = (chosen === f.plate && f.pos) || (chosen === volume.cover && volume.coverPos) || byId(chosen)?.pos || '50% 38%';
   return finish(chosen, pos, false);
 }
 
 /**
- * 返回所有卷册的浅克隆与自动卷号（不污染原始模块数据）
+ * 输出标准化卷册 DTO（含照片序号、光照底色、封面与画册正文列表）
  */
 export function listVolumes() {
-  return rawVolumes.map((v, idx) => ({
-    ...v,
-    no: idx + 1,
-    dark: isDarkVolume(v),
-    plateCount: countPlates(v),
-    plates: Object.fromEntries(
-      Object.entries(v.plates).map(([k, p]) => [k, { ...p }])
-    ),
-  }));
+  return rawVolumes.map((v, idx) => {
+    let seq = 2;
+    const photos = v.photos.map(raw => {
+      const no = raw.id === v.cover ? 1 : seq++;
+      return {
+        id: raw.id,
+        no,
+        ar: raw.ar,
+        ratio: round4(parseRatio(raw.ar)),
+        pos: raw.pos || '50% 50%',
+        date: raw.date || '',
+        exif: raw.exif || '',
+        light: getPhotoLight(v.slug, raw.id),
+        coverOnly: Boolean(raw.coverOnly),
+        title: '',
+        story: '',
+      };
+    });
+    const photoMap = new Map(photos.map(p => [p.id, p]));
+    const gallery = photos.filter(p => !p.coverOnly);
+    const dark = isDarkVolume(v);
+    const coverLight = getPhotoLight(v.slug, v.cover) || (dark ? '#17171a' : '#f2efe7');
+
+    return {
+      slug: v.slug,
+      no: idx + 1,
+      kind: v.kind,
+      year: v.year,
+      date: v.date,
+      decor: [...(v.decor || [])],
+      gear: v.gear,
+      cover: v.cover,
+      coverPos: v.coverPos || '50% 50%',
+      coverLight,
+      feature: v.feature ? { ...v.feature } : null,
+      dark,
+      photoCount: photos.length,
+      photos,
+      gallery,
+      photoMap,
+      title: v.slug,
+      lede: '',
+      essay: [],
+    };
+  });
 }
 
 export function getCatalogStats(volumes = listVolumes()) {
-  const photoCount = volumes.reduce((sum, v) => sum + countPlates(v), 0);
+  const photoCount = volumes.reduce((sum, v) => sum + v.photoCount, 0);
   return {
     volumeCount: volumes.length,
     photoCount,

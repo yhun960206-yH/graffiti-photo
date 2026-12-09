@@ -4,12 +4,12 @@
 import { bootPage } from '../kernel/registry.js';
 import { createNavbarService } from '../services/navbar.service.js';
 import { createContactService } from '../services/contact.service.js';
-import { createTextFxEffect } from '../../../presentation/effects/text-fx.effect.js';
-import { createDecorEngineEffect } from '../../../presentation/effects/decor-engine.effect.js';
+import { createDecorEffect } from '../../../presentation/effects/decor.effect.js';
+import { createRevealEffect } from '../../../presentation/effects/reveal.effect.js';
 
 bootPage([
   createNavbarService,
   createContactService,
-  createTextFxEffect,
-  createDecorEngineEffect,
+  createDecorEffect,
+  createRevealEffect,
 ]);

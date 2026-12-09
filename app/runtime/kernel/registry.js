@@ -1,15 +1,15 @@
 /**
  * 应用层内核 · 微服务容器与隔离启动器 (Service Registry)
- * 职责：按清单装配页面所需的应用服务与外观动效，提供单模块异常熔断保护。
+ * 职责：按页面清单装配应用服务与外观动效，提供单模块异常熔断保护（零中心化滚动循环）。
  */
 import { createEventBus } from './bus.js';
-import { createScheduler } from './scheduler.js';
 
 export function bootPage(factories = []) {
   const bus = createEventBus();
-  const scheduler = createScheduler(bus);
-  const ctx = { bus, scheduler };
+  const ctx = { bus };
   const active = [];
+
+  document.documentElement.classList.add('js');
 
   for (let i = 0; i < factories.length; i++) {
     try {
@@ -25,6 +25,5 @@ export function bootPage(factories = []) {
     }
   }
 
-  scheduler.start();
-  return { bus, scheduler, active };
+  return { bus, active };
 }

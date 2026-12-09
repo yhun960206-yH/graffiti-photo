@@ -14,13 +14,13 @@
     text-shadow: 0 1px 12px rgba(0, 0, 0, .55);
     background: linear-gradient(
       to bottom,
-      rgba(var(--bar-rgb, 10, 10, 12), .36) 0%,
-      rgba(var(--bar-rgb, 10, 10, 12), .1) 68%,
+      color-mix(in srgb, var(--ambient-bg, #0a0a0c) 56%, transparent) 0%,
+      color-mix(in srgb, var(--ambient-bg, #0a0a0c) 16%, transparent) 68%,
       transparent 100%
     );
-    border-bottom: 1px solid rgba(0, 0, 0, .45);
-    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .1);
-    transition: transform .6s var(--e-soft), opacity .35s ease;
+    border-bottom: 1px solid rgba(0, 0, 0, .38);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .08);
+    transition: transform .55s var(--e-soft), opacity .32s ease;
     contain: layout style;
   }
   .bar.is-hidden {

@@ -1,7 +1,7 @@
 /**
  * 应用层微服务 · 首页自适应封面背景服务 (Adaptive Backdrop Service)
- * 职责：监听 directory:select 与 viewport:resize，按当前窗口宽高比自动挑选横图/竖图，
- *      若无匹配方向则启用不裁切延展构图（横屏居右 + 左侧边缘渐变 / 竖屏居顶 + 下方边缘渐变）。
+ * 职责：监听 directory:select 与窗口方向变化，按宽高比自动挑选横图/竖图或无缝延展构图，
+ *      并同步更新 html / body / --ambient-bg / theme-color 保持顶底无缝。
  */
 
 function pickForViewport(btn) {
@@ -41,17 +41,20 @@ export function createBackdropService({ bus }) {
       const bg = document.querySelector('.hx__bg');
       if (!bg) return;
 
+      const root = document.documentElement;
       const baseLayer = bg.querySelector('[data-base]') || bg.querySelector('.hx__layer');
       const themeMeta = document.querySelector('meta[name="theme-color"]');
       const defaultTheme = themeMeta ? themeMeta.content : '#141416';
       const layers = new Map();
       let activeButton = null;
       let tokenSeq = 0;
+      let resizeTimer = 0;
 
       const syncSurfaceColor = color => {
         const c = color || defaultTheme;
-        document.documentElement.style.backgroundColor = c;
-        document.body.style.backgroundColor = color || '';
+        root.style.setProperty('--ambient-bg', c);
+        root.style.backgroundColor = c;
+        document.body.style.backgroundColor = c;
         if (themeMeta && c) themeMeta.content = c;
       };
 
@@ -111,9 +114,13 @@ export function createBackdropService({ bus }) {
         show(activeButton ? pickForViewport(activeButton) : null);
       });
 
-      bus.on('viewport:resize', () => {
-        if (activeButton) show(pickForViewport(activeButton));
-      });
+      addEventListener('resize', () => {
+        if (!activeButton) return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          if (activeButton) show(pickForViewport(activeButton));
+        }, 120);
+      }, { passive: true });
     },
   };
 }

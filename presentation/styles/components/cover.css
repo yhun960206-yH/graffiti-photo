@@ -26,8 +26,9 @@
     pointer-events: none;
     opacity: 0;
     transform: scale(1.04) translateZ(0);
-    will-change: opacity;
+    transition: opacity .65s var(--e-soft);
   }
+  .cv.is-scrolled .cv__blur { opacity: .76; }
   .cv__img::after {
     content: "";
     position: absolute;
@@ -40,7 +41,7 @@
     grid-row: 1;
     justify-self: end;
     align-self: start;
-    margin: clamp(20px, 4.5vh, 44px) clamp(18px, 5vw, 42px) 0 0;
+    margin: clamp(20px, 4.5svh, 44px) clamp(18px, 5vw, 42px) 0 0;
     position: relative;
     z-index: 3;
     pointer-events: none;
@@ -53,12 +54,10 @@
     letter-spacing: .22em;
     color: var(--on-image);
     text-shadow: 0 8px 28px rgba(0, 0, 0, .68), 0 2px 8px rgba(0, 0, 0, .48);
-    animation: cv-float 5.2s ease-in-out infinite alternate;
+    transition: opacity .55s var(--e-soft);
   }
-  @keyframes cv-float {
-    from { translate: 0 0; }
-    to   { translate: 0 -6px; }
-  }
+  .cv.is-scrolled .cv__t { opacity: .12; }
+
   .cv__side { display: flex; align-items: flex-start; gap: 22px; padding: 24px 4px 0; position: relative; z-index: 3; }
   .cv__lede { font-family: var(--f-serif); font-weight: 300; font-size: 16px; letter-spacing: .24em; line-height: 1.9; flex: 1; }
   .cv__meta { text-align: right; }
@@ -71,17 +70,43 @@
     color: var(--ink);
     margin-bottom: 4px;
   }
+
+  /* 现代浏览器（Safari 26 / Chrome / Edge）：纯 CSS Scroll-Driven Animation 120Hz 合成器驱动封面模糊与标题淡出，零 JS */
+  @supports (animation-timeline: view()) {
+    .cv { view-timeline-name: --cv-exit; view-timeline-axis: block; }
+    .cv__blur {
+      transition: none;
+      animation: cv-blur-in linear both;
+      animation-timeline: --cv-exit;
+      animation-range: exit 0% exit 65%;
+    }
+    .cv__t {
+      transition: none;
+      animation: cv-title-out linear both;
+      animation-timeline: --cv-exit;
+      animation-range: exit 0% exit 55%;
+    }
+    @keyframes cv-blur-in {
+      from { opacity: 0; }
+      to   { opacity: .82; }
+    }
+    @keyframes cv-title-out {
+      from { opacity: 1; }
+      to   { opacity: 0; }
+    }
+  }
+
   @media (min-width: 1024px) {
     .cv {
       grid-template-columns: repeat(12, minmax(0, 1fr));
       column-gap: clamp(20px, 2vw, 36px);
-      padding: calc(var(--bar) + clamp(16px, 2.6vh, 32px)) var(--gutter) 0;
+      padding: calc(var(--bar) + clamp(16px, 2.6svh, 32px)) var(--gutter) 0;
       align-items: stretch;
     }
     .cv__img {
       grid-column: 4 / -1;
       grid-row: 1;
-      height: clamp(460px, calc(100svh - var(--bar) - clamp(36px, 6vh, 68px)), 820px);
+      height: clamp(460px, calc(100svh - var(--bar) - clamp(36px, 6svh, 68px)), 820px);
     }
     .cv__img::after { background: linear-gradient(to right, rgba(10, 10, 12, .44), rgba(10, 10, 12, 0) 40%); }
     .cv__t {
@@ -100,7 +125,7 @@
       flex-direction: column;
       justify-content: space-between;
       align-items: flex-start;
-      padding: clamp(12px, 2.2vh, 28px) 1vw clamp(12px, 2.2vh, 28px) 0;
+      padding: clamp(12px, 2.2svh, 28px) 1vw clamp(12px, 2.2svh, 28px) 0;
     }
     .cv__lede { flex: 0 1 auto; writing-mode: vertical-rl; font-size: clamp(15px, 1.15vw, 19px); letter-spacing: .36em; max-height: 58%; }
     .cv__meta { text-align: left; }
