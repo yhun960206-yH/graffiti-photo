@@ -1,5 +1,5 @@
-# 推送后自动：生成网页 → 收进新出现的字 → 存回仓库 → 发布到 GitHub Pages
-# 所以在手机上只改 copy/*.md 也能直接上线。
+# 推送后自动：测试校验 → 构建三层微服务静态站点 → 增量收字 → 回写仓库 → 发布到 GitHub Pages
+# 在手机上直接改 data/copy/volumes/*.md、data/profile/profile.mjs、data/contact/contact.mjs 也能自动上线。
 name: 生成并发布
 
 on:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write     # 把生成的网页、字体存回仓库
+  contents: write
   pages: write
   id-token: write
 
@@ -32,8 +32,7 @@ jobs:
 
       - run: pip install --quiet fonttools brotli
 
-      # 原始字体（Google Fonts 官方仓库，SIL OFL），放在网站文件夹外面，缓存起来
-      - name: 原始字体
+      - name: 原始字体缓存
         id: fontsrc
         uses: actions/cache@v4
         with:
@@ -45,12 +44,15 @@ jobs:
           curl -fsSL -o ~/_fonts-src/NotoSerifSC-VF.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf"
           curl -fsSL -o ~/_fonts-src/NotoSansSC-VF.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf"
 
-      - name: 生成网页
-        run: node tools/build-series.mjs
-      - name: 字体：收进新出现的字
-        run: python tools/fonts.py ~/_fonts-src && node tools/build-series.mjs > /dev/null
+      - name: 构建微服务静态站点
+        run: node app/builder/build.mjs
 
-      # 生成的结果存回仓库，电脑和手机下次取回时就是最新的（推送由机器人完成，不会再触发这一流程）
+      - name: 运行自动化校验测试
+        run: node --test tests/*.test.mjs
+
+      - name: 字体增量收字
+        run: python app/pipeline/fonts.py ~/_fonts-src && node app/builder/build.mjs > /dev/null
+
       - name: 存回仓库
         run: |
           rm -f proof.html

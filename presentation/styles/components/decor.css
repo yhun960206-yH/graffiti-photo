@@ -1,0 +1,86 @@
+@layer parts {
+  .decor {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100lvh;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+    contain: strict;
+  }
+  .decor__band {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 0;
+    will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: translate3d(0, 0, 0);
+  }
+  .dc {
+    position: absolute;
+    display: block;
+    transition: opacity .5s var(--e-soft);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .dc__m {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 50%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .dc.on .dc__m { will-change: transform, opacity; }
+  .dc svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .dc--sway { transform-origin: 50% 100%; }
+}
+
+@layer motion {
+  .dc { opacity: var(--a); rotate: var(--r, 0deg); }
+  .dc__m {
+    opacity: 1;
+    animation: none var(--d) var(--dl) infinite ease-in-out var(--dir) both;
+    animation-play-state: paused;
+  }
+  .dc.on .dc__m { animation-play-state: running; }
+  .dc--fall    { animation-name: dc-fall;    animation-timing-function: linear; }
+  .dc--drift   { animation-name: dc-drift;   animation-timing-function: linear; }
+  .dc--rise    { animation-name: dc-rise;    animation-timing-function: linear; }
+  .dc--tumble  { animation-name: dc-tumble; }
+  .dc--bob     { animation-name: dc-bob; }
+  .dc--sway    { animation-name: dc-sway; }
+  .dc--breathe { animation-name: dc-breathe; }
+  .dc--glide   { animation-name: dc-glide; }
+  .dc--alt     { animation-direction: reverse; }
+
+  @keyframes dc-fall {
+    0%   { transform: translate3d(0, -70px, 0) rotate(0deg) scaleX(1); opacity: 0; }
+    15%  { opacity: 1; }
+    40%  { transform: translate3d(26px, -12px, 0) rotate(80deg) scaleX(-.45); }
+    70%  { transform: translate3d(-12px, 46px, 0) rotate(150deg) scaleX(-.75); }
+    85%  { opacity: 1; }
+    100% { transform: translate3d(8px, 110px, 0) rotate(210deg) scaleX(1); opacity: 0; }
+  }
+  @keyframes dc-drift {
+    0%   { transform: translate3d(-80px, -20px, 0) rotate(0deg); opacity: 0; }
+    15%  { opacity: 1; }
+    50%  { transform: translate3d(0, 12px, 0) rotate(110deg); }
+    85%  { opacity: 1; }
+    100% { transform: translate3d(90px, 30px, 0) rotate(220deg); opacity: 0; }
+  }
+  @keyframes dc-rise {
+    0%   { transform: translate3d(0, 40px, 0) scaleX(.8); opacity: 0; }
+    30%  { opacity: 1; }
+    100% { transform: translate3d(8px, -90px, 0) scaleX(1.25) skewX(10deg); opacity: 0; }
+  }
+  @keyframes dc-tumble  { from { transform: translate3d(0, 8px, 0) rotate(-14deg); } to { transform: translate3d(0, -10px, 0) rotate(14deg); } }
+  @keyframes dc-bob     { from { transform: translate3d(0, -7px, 0) rotate(-6deg); } to { transform: translate3d(0, 7px, 0) rotate(6deg); } }
+  @keyframes dc-sway    { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+  @keyframes dc-breathe { from { transform: scale(.86); opacity: .4; } to { transform: scale(1.08); opacity: 1; } }
+  @keyframes dc-glide   { from { transform: translate3d(-26px, 0, 0) scale(.96); opacity: .35; } to { transform: translate3d(26px, 0, 0) scale(1.04); opacity: 1; } }
+}

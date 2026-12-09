@@ -3,11 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!--
-    涂鸦 · 个人摄影作品站
-    · 封面上的「目录」由 tools/build-series.mjs 生成（@works 之间不要手改）
-    · 以后想公开联系方式，加在页尾 .close 里，写法见 README
-  -->
+  <!-- 由 app/builder/build.mjs 自动生成 · 微服务三层架构（数据层 data/ · 应用层 app/ · 外观层 presentation/） -->
   <title>涂鸦</title>
   <meta name="description" content="涂鸦的个人摄影作品。为了记住，按下快门——人像为主，也拍人文风景与扫街。">
   <meta name="theme-color" content="#17171a">
@@ -18,11 +14,11 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="fonts/serif.woff2?v=2f7866e2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="fonts/sans.woff2?v=a28499ef" crossorigin>
-  <link rel="stylesheet" href="base.css?v=92df7875">
-  <link rel="stylesheet" href="home.css?v=140ac3e5">
-  <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"ProfilePage","mainEntity":{"@type":"Person","name":"涂鸦","description":"个人摄影，人像为主，也拍人文风景与扫街"}}
-  </script>
+  <link rel="preload" as="image" href="images/series/summer/01.jpg" imagesrcset="images/series/summer/sm-01.jpg 900w, images/series/summer/01.jpg 2400w" imagesizes="100vw" fetchpriority="high">
+  <link rel="stylesheet" href="assets/home.css?v=90dc5acd">
+  <script>document.documentElement.classList.add('js')</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfilePage","mainEntity":{"@type":"Person","name":"涂鸦","description":"个人摄影，人像为主，也拍人文风景与扫街"}}</script>
+  <script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"*"},{"not":{"href_matches":"#*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body class="theme-night" data-decor="shard blossom bear camellia ivy leaf">
   <a class="skip" href="#works">跳到目录</a>
@@ -37,20 +33,19 @@
     <section class="hx" id="works" aria-label="封面与目录">
       <div class="hx__bg" aria-hidden="true">
         <div class="hx__layer is-on" data-base>
-          <img src="images/series/summer/01.jpg" srcset="images/series/summer/sm-01.jpg 900w, images/series/summer/01.jpg 2400w" sizes="100vw" alt="" style="object-position:50% 24%" fetchpriority="high">
+          <img src="images/series/summer/01.jpg" srcset="images/series/summer/sm-01.jpg 900w, images/series/summer/01.jpg 2400w" sizes="100vw" alt="" style="object-position:50% 24%" fetchpriority="high" decoding="async">
         </div>
       </div>
       <div class="hx__fg">
         <div class="hx__top">
           <a class="seal" href="about.html" aria-label="涂鸦 · 个人信息" title="查看个人信息"><span>涂</span><span>鸦</span></a>
           <p class="hx__lede" data-fx="rise" data-fx-delay="900">为了记住，按下快门。</p>
-          <p class="hx__meta">第一号　<!-- @season -->二〇二六 春<!-- /@season -->　<!-- @total -->十七卷 · 215 张<!-- /@total --></p>
+          <p class="hx__meta">第一号　二〇二六 春　十七卷 · 215 张</p>
         </div>
         <h1 class="hx__t" data-fx="ink">涂鸦</h1>
         <nav class="hx__dir" aria-label="作品目录">
           <p class="hx__dirt">目录</p>
-<!-- @works:start -->
-      <ol class="dir">
+          <ol class="dir">
         <li class="dir__i" style="--k:0">
           <button class="dir__h" type="button" aria-expanded="false" aria-controls="dir-aman" data-light="#271a12" data-bg="images/series/aman/01.jpg" data-pos="50% 32%" data-ar="0.6667" data-fit="right" data-edge="#000000,#cf8230,#382409" data-light-m="#271a12" data-bg-m="images/series/aman/01.jpg" data-pos-m="50% 32%" data-ar-m="0.6667" data-fit-m="cover" data-edge-m="#59401f,#95744d,#a88455">
             <span class="dir__no">一</span><span class="dir__t">阿瞒·汉服</span><span class="dir__m">2026.03</span>
@@ -255,9 +250,7 @@
             </div>
           </div>
         </li>
-
-      </ol>
-<!-- @works:end -->
+          </ol>
         </nav>
       </div>
     </section>
@@ -279,14 +272,11 @@
   </main>
 
   <footer class="foot">
-    <span>© <!-- @year -->2026<!-- /@year --> 涂鸦　图片未经许可请勿转载</span>
+    <span>© 2026 涂鸦　图片未经许可请勿转载</span>
     <a href="#top">回到顶部 ↑</a>
   </footer>
 
-  <script src="text.js?v=768c7423" defer></script>
-  <script src="flow.js?v=fb9c13b5" defer></script>
-  <script src="home.js?v=4ae7cf5d" defer></script>
-  <script src="dir.js?v=65db41eb" defer></script>
-  <script src="decor.js?v=e5a5c582" defer></script>
+  <script type="application/json" id="decor-motifs">{"shard":{"move":"tumble","size":[30,58],"w":4,"a":0.9,"svg":["<path d=\"M10 34 L44 6 L86 18 L94 56 L64 92 L22 82 Z\" fill=\"#f7f4ec\" stroke=\"#2e4a7d\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M10 34 L44 6 L86 18 L94 56 L64 92 L22 82 Z\" fill=\"none\" stroke=\"#d6dbe6\" stroke-width=\"7\" stroke-linejoin=\"round\" opacity=\".7\" transform=\"translate(50 50) scale(.86) translate(-50 -50)\"/><path d=\"M26 46 q11 -13 22 0 t22 0\" fill=\"none\" stroke=\"#2e4a7d\" stroke-width=\"5\" stroke-linecap=\"round\" opacity=\".9\"/><g fill=\"#2e4a7d\" stroke=\"#2e4a7d\"><circle cx=\"38\" cy=\"66\" r=\"5\"/><path d=\"M58 24 l6 8 l8 -6\" fill=\"none\" stroke-width=\"2.5\"/><\/g>","<path d=\"M8 50 L30 12 L70 8 L92 40 L76 84 L34 90 Z\" fill=\"#f7f4ec\" stroke=\"#2e4a7d\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M8 50 L30 12 L70 8 L92 40 L76 84 L34 90 Z\" fill=\"none\" stroke=\"#d6dbe6\" stroke-width=\"7\" stroke-linejoin=\"round\" opacity=\".7\" transform=\"translate(50 50) scale(.86) translate(-50 -50)\"/><path d=\"M22 58 C 34 40, 50 74, 64 54 S 82 44, 86 50\" fill=\"none\" stroke=\"#2e4a7d\" stroke-width=\"5\" stroke-linecap=\"round\" opacity=\".9\"/><g fill=\"#2e4a7d\" stroke=\"#2e4a7d\"><circle cx=\"40\" cy=\"30\" r=\"9\" fill=\"none\" stroke-width=\"2.5\"/><circle cx=\"40\" cy=\"30\" r=\"3\"/><\/g>","<path d=\"M20 14 L82 22 L90 70 L50 94 L10 62 Z\" fill=\"#f7f4ec\" stroke=\"#2e4a7d\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M20 14 L82 22 L90 70 L50 94 L10 62 Z\" fill=\"none\" stroke=\"#d6dbe6\" stroke-width=\"7\" stroke-linejoin=\"round\" opacity=\".7\" transform=\"translate(50 50) scale(.86) translate(-50 -50)\"/><path d=\"M24 36 l52 6\" fill=\"none\" stroke=\"#2e4a7d\" stroke-width=\"5\" stroke-linecap=\"round\" opacity=\".9\"/><g fill=\"#2e4a7d\" stroke=\"#2e4a7d\"><path d=\"M30 54 q8 -10 16 0 q8 10 16 0 q8 -10 16 0\" fill=\"none\" stroke-width=\"3\"/><circle cx=\"50\" cy=\"76\" r=\"4\"/><\/g>"]},"blossom":{"move":"fall","size":[16,28],"w":3,"a":0.9,"svg":"<ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(0 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(72 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(144 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(216 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(288 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"#f4dc9a\"/>"},"bear":{"move":"bob","size":[28,46],"w":3,"a":0.9,"svg":"<circle cx=\"24\" cy=\"30\" r=\"14\" fill=\"#8b5e3c\"/><circle cx=\"76\" cy=\"30\" r=\"14\" fill=\"#8b5e3c\"/><circle cx=\"24\" cy=\"30\" r=\"6.5\" fill=\"#d9ab82\"/><circle cx=\"76\" cy=\"30\" r=\"6.5\" fill=\"#d9ab82\"/><circle cx=\"50\" cy=\"57\" r=\"31\" fill=\"#8b5e3c\"/><ellipse cx=\"50\" cy=\"68\" rx=\"13\" ry=\"10\" fill=\"#d9ab82\"/><circle cx=\"39\" cy=\"53\" r=\"3.2\" fill=\"#2a1d14\"/><circle cx=\"61\" cy=\"53\" r=\"3.2\" fill=\"#2a1d14\"/><ellipse cx=\"50\" cy=\"63\" rx=\"4.5\" ry=\"3.2\" fill=\"#2a1d14\"/>"},"camellia":{"move":"drift","size":[22,36],"w":3,"a":0.9,"svg":"<circle cx=\"50\" cy=\"28\" r=\"21\" transform=\"rotate(0 50 50)\" fill=\"#b8382f\" stroke=\"#8e2a22\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"28\" r=\"21\" transform=\"rotate(72 50 50)\" fill=\"#b8382f\" stroke=\"#8e2a22\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"28\" r=\"21\" transform=\"rotate(144 50 50)\" fill=\"#b8382f\" stroke=\"#8e2a22\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"28\" r=\"21\" transform=\"rotate(216 50 50)\" fill=\"#b8382f\" stroke=\"#8e2a22\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"28\" r=\"21\" transform=\"rotate(288 50 50)\" fill=\"#b8382f\" stroke=\"#8e2a22\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"12\" fill=\"#e8c24f\"/><circle cx=\"50\" cy=\"50\" r=\"5\" fill=\"#c99a2a\"/>"},"ivy":{"move":"fall","size":[30,52],"w":4,"a":0.85,"svg":"<path d=\"M50 54 C 41 38, 43 17, 50 6 C 57 17, 59 38, 50 54 Z\" transform=\"rotate(-76 50 54)\" fill=\"#5f8a52\" stroke=\"#3f6a3a\" stroke-width=\"1.6\"/><path d=\"M50 54 C 41 38, 43 17, 50 6 C 57 17, 59 38, 50 54 Z\" transform=\"rotate(-38 50 54)\" fill=\"#5f8a52\" stroke=\"#3f6a3a\" stroke-width=\"1.6\"/><path d=\"M50 54 C 41 38, 43 17, 50 6 C 57 17, 59 38, 50 54 Z\" transform=\"rotate(0 50 54)\" fill=\"#5f8a52\" stroke=\"#3f6a3a\" stroke-width=\"1.6\"/><path d=\"M50 54 C 41 38, 43 17, 50 6 C 57 17, 59 38, 50 54 Z\" transform=\"rotate(38 50 54)\" fill=\"#5f8a52\" stroke=\"#3f6a3a\" stroke-width=\"1.6\"/><path d=\"M50 54 C 41 38, 43 17, 50 6 C 57 17, 59 38, 50 54 Z\" transform=\"rotate(76 50 54)\" fill=\"#5f8a52\" stroke=\"#3f6a3a\" stroke-width=\"1.6\"/><path d=\"M50 54 Q 52 76 46 96\" fill=\"none\" stroke=\"#7a6a48\" stroke-width=\"2.5\" stroke-linecap=\"round\"/>"},"leaf":{"move":"fall","size":[16,26],"w":2,"a":0.85,"svg":"<path d=\"M50 6 C 82 30, 80 70, 50 94 C 20 70, 18 30, 50 6 Z\" fill=\"#3f5f45\"/><path d=\"M50 14 L50 88\" stroke=\"#7f9d78\" stroke-width=\"2.5\"/>"}}</script>
+  <script src="assets/home.js?v=120436f4" defer></script>
 </body>
 </html>

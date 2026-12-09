@@ -1,0 +1,150 @@
+@layer parts {
+  .is-measuring .plate { position: relative !important; top: auto !important; }
+  .plate { margin: 0; padding-bottom: var(--capspace, 48px); --cp: 1; --l1: 0px; }
+  .plate__body { position: relative; }
+  .glow {
+    display: none;
+    position: absolute;
+    left: -28%;
+    top: -28%;
+    width: 156%;
+    height: 156%;
+    max-width: none;
+    z-index: -1;
+    pointer-events: none;
+    user-select: none;
+    opacity: var(--glow-a, .85);
+  }
+  .is-live .glow { display: block; }
+  .plate__frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: var(--ar);
+    overflow: hidden;
+    background: var(--paper-2);
+    border-radius: var(--rs, var(--r-img));
+    transform-origin: var(--zo, 50% 50%);
+    contain: layout paint;
+  }
+  .plate__frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: #0a0a0c;
+    opacity: var(--dim, 0);
+  }
+  .plate__frame img { width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); }
+  .is-live .plate__frame, .is-live .plate__frame img, .is-live .note {
+    will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .plate__body::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 38%;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(10, 10, 12, 0), rgba(10, 10, 12, .42));
+    opacity: calc(1 - var(--cp) * 1.3);
+  }
+  .note {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 2;
+    pointer-events: none;
+    opacity: var(--note-a, 1);
+    transform: translate3d(
+      calc((1 - var(--cp)) * var(--note-in, 20px)),
+      calc((var(--cp) - 1) * (var(--l1, 0px) + 8px + var(--note-in, 20px))),
+      0
+    );
+  }
+  .note__t {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    font-family: var(--f-serif);
+    font-weight: 400;
+    font-size: 13px;
+    line-height: 21px;
+    letter-spacing: .2em;
+    color: color-mix(in srgb, var(--ink) calc(var(--cp) * 100%), #fff);
+    text-shadow: 0 0 16px rgba(0, 0, 0, calc(.5 * (1 - var(--cp))));
+    white-space: nowrap;
+  }
+  .note__n { font-family: var(--f-sans); font-weight: 300; font-size: 10px; letter-spacing: .16em; opacity: .75; }
+  .note__d {
+    display: block;
+    margin-top: 0;
+    font-size: 8px;
+    line-height: 1.5;
+    letter-spacing: .1em;
+    color: var(--mute);
+    opacity: clamp(0, calc((var(--cp) - .6) * 1.15), .42);
+  }
+
+  .row { display: contents; }
+  .row > .plate { width: 100%; min-width: 0; --note-in: 16px; }
+
+  .tale {
+    font-family: var(--f-serif);
+    font-weight: 300;
+    font-size: 14px;
+    line-height: 2.1;
+    letter-spacing: .14em;
+    color: var(--ink-soft);
+    text-wrap: pretty;
+  }
+  .tale--side { margin-top: 18px; max-width: 30em; }
+  .plate > .tale { margin-top: calc(var(--capspace, 64px) + 16px); }
+  .plate:has(> .tale) { padding-bottom: 36px; }
+  .row .plate .tale { font-size: 12.5px; }
+  .tale--float {
+    position: absolute;
+    top: 12px;
+    right: var(--gutter);
+    z-index: 2;
+    max-width: 70%;
+    margin: 0;
+    padding: 0;
+    text-align: right;
+    font-size: 12px;
+    line-height: 1.85;
+    color: #fff;
+    text-shadow: 0 0 18px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .3);
+    pointer-events: none;
+  }
+  @media (min-width: 1024px) {
+    .tale { font-size: 15px; }
+    .tale--float {
+      top: 8%;
+      right: 4%;
+      max-width: none;
+      max-height: 76%;
+      writing-mode: vertical-rl;
+      text-align: left;
+      font-size: clamp(13px, 1vw, 16px);
+      letter-spacing: .3em;
+      line-height: 2.1;
+    }
+  }
+}
+
+@layer motion {
+  .fx .tale .ch {
+    --k: clamp(0, calc((var(--sp, 1) * (var(--n) + 12) - var(--i)) / 12), 1);
+    opacity: var(--k);
+    transform: translateY(calc((1 - var(--k)) * .7em));
+  }
+  .fx .tale--side .ch {
+    transform: translate(calc((1 - var(--k)) * -.4em), calc((1 - var(--k)) * .7em));
+  }
+}

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- 由 app/builder/build.mjs 自动生成：修改个人介绍请改 data/profile/profile.mjs，修改联系方式请改 data/contact/contact.mjs -->
   <title>个人信息 · 涂鸦</title>
   <meta name="description" content="涂鸦 · 喜欢二次元、人像以及风景。个人摄影作品站名片页。">
   <meta name="theme-color" content="#121215">
@@ -13,8 +14,9 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="fonts/serif.woff2?v=2f7866e2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="fonts/sans.woff2?v=a28499ef" crossorigin>
-  <link rel="stylesheet" href="base.css?v=92df7875">
-  <link rel="stylesheet" href="about.css?v=e858f7bc">
+  <link rel="stylesheet" href="assets/profile.css?v=385ba9ce">
+  <script>document.documentElement.classList.add('js')</script>
+  <script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"*"},{"not":{"href_matches":"#*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body class="theme-night profile-page" data-decor="mote blossom bokeh">
   <header class="bar" data-bar>
@@ -56,13 +58,20 @@
           </div>
           <div>
             <dt>收录</dt>
-            <dd><!-- @total -->十七卷 · 215 张<!-- /@total --></dd>
+            <dd>十七卷 · 215 张</dd>
           </div>
           <div>
             <dt>器材</dt>
             <dd><span>Nikon Z 8</span> · <span class="pf__nowrap">Canon EOS R5 Mark II</span></dd>
           </div>
         </dl>
+
+        <div class="contact-block" aria-label="联系方式">
+          <div class="contact-block__head">
+            <span class="contact-block__title">CONTACT</span>
+          </div>
+          <p class="contact-block__status">暂不公开私人联系方式，欢迎常来翻看新作。</p>
+        </div>
 
         <nav class="pf__nav" aria-label="页面导航">
           <a class="pf__link pf__link--back" href="index.html">← 返回首页</a>
@@ -73,10 +82,10 @@
   </main>
 
   <footer class="pf__foot">
-    <span>© <!-- @year -->2026<!-- /@year --> 涂鸦　图片未经许可请勿转载</span>
+    <span>© 2026 涂鸦　图片未经许可请勿转载</span>
   </footer>
 
-  <script src="text.js?v=768c7423" defer></script>
-  <script src="decor.js?v=e5a5c582" defer></script>
+  <script type="application/json" id="decor-motifs">{"mote":{"move":"rise","size":[5,11],"w":6,"a":0.85,"svg":"<defs><radialGradient id=\"g-mote\"><stop offset=\"0\" stop-color=\"#f3d79c\"/><stop offset=\"1\" stop-color=\"#f3d79c\" stop-opacity=\"0\"/><\/radialGradient><\/defs><circle cx=\"50\" cy=\"50\" r=\"50\" fill=\"url(#g-mote)\"/>"},"blossom":{"move":"fall","size":[16,28],"w":3,"a":0.9,"svg":"<ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(0 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(72 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(144 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(216 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"27\" rx=\"15\" ry=\"22\" transform=\"rotate(288 50 50)\" fill=\"#ecb3bd\" stroke=\"#c9808e\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"#f4dc9a\"/>"},"bokeh":{"move":"breathe","size":[36,88],"w":4,"a":0.9,"soft":true,"svg":["<defs><radialGradient id=\"g-bk1\"><stop offset=\"0\" stop-color=\"#ffe7a8\" stop-opacity=\".42\"/><stop offset=\".68\" stop-color=\"#ffe7a8\" stop-opacity=\".22\"/><stop offset=\".88\" stop-color=\"#fff3cf\" stop-opacity=\".34\"/><stop offset=\"1\" stop-color=\"#ffe7a8\" stop-opacity=\"0\"/><\/radialGradient><\/defs><circle cx=\"50\" cy=\"50\" r=\"46\" fill=\"url(#g-bk1)\"/>","<defs><radialGradient id=\"g-bk2\"><stop offset=\"0\" stop-color=\"#ffd2a6\" stop-opacity=\".36\"/><stop offset=\".72\" stop-color=\"#ffd2a6\" stop-opacity=\".18\"/><stop offset=\".9\" stop-color=\"#ffe8cc\" stop-opacity=\".28\"/><stop offset=\"1\" stop-color=\"#ffd2a6\" stop-opacity=\"0\"/><\/radialGradient><\/defs><circle cx=\"50\" cy=\"50\" r=\"44\" fill=\"url(#g-bk2)\"/>"]}}</script>
+  <script src="assets/profile.js?v=fba87e80" defer></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- 由 tools/build-series.mjs 生成：请改 tools/series-data.mjs 后重新运行，不要直接改这个文件 -->
+  <!-- 由 app/builder/build.mjs 自动生成：修改图片数据请改 data/media/volumes.mjs，修改文案请改 data/copy/volumes/hana.md -->
   <title>哈娜 · 涂鸦</title>
   <meta name="description" content="哈娜 · 2024.09.16 · 6 张 · 涂鸦的摄影作品。">
   <meta name="theme-color" content="#201206">
@@ -14,11 +14,13 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="../fonts/serif.woff2?v=2f7866e2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="../fonts/sans.woff2?v=a28499ef" crossorigin>
-  <link rel="preload" as="image" href="../images/series/hana/01.jpg" imagesrcset="../images/series/hana/sm-01.jpg 900w, ../images/series/hana/01.jpg 2400w" imagesizes="(max-width: 768px) 100vw, 75vw">
-  <link rel="stylesheet" href="../base.css?v=92df7875">
-  <link rel="stylesheet" href="../book.css?v=548d3e40">
+  <link rel="preload" as="image" href="../images/series/hana/01.jpg" imagesrcset="../images/series/hana/sm-01.jpg 900w, ../images/series/hana/01.jpg 2400w" imagesizes="(max-width: 768px) 100vw, 75vw" fetchpriority="high">
+  <link rel="stylesheet" href="../assets/volume.css?v=1755b803">
+  <script>document.documentElement.classList.add('js')</script>
+  <script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"*"},{"not":{"href_matches":"#*"}}]},"eagerness":"moderate"}]}</script>
 </head>
-<body class="book theme-night" style="background-color:#201206" data-decor="bokeh spot">
+<body class="book theme-night" style="background-color:#201206;--ambient-bg:#201206" data-decor="bokeh spot">
+  <div class="ambient" aria-hidden="true"></div>
   <a class="skip" href="#plates">跳到作品</a>
   <header class="bar" data-bar>
     <a class="bar__home" href="../index.html#works">涂鸦</a>
@@ -44,44 +46,44 @@
 
     <div class="plates" id="plates">
     <section class="sp sp--single sp--l">
-    <figure class="plate" data-no="02" data-light="#241509" style="--ar:3/2; --r:1.5; --pos:50% 50%">
+    <figure class="plate" data-no="02" data-light="#241509" style="--ar:3/2;--r:1.5;--pos:50% 50%">
         <div class="plate__body">
           <img class="glow" src="../images/series/hana/glow-02.webp" alt="" aria-hidden="true" loading="eager" decoding="async">
-          <button class="plate__frame" type="button"  aria-label="放大"><img src="../images/series/hana/sm-02.jpg" data-full="../images/series/hana/02.jpg" alt="哈娜 02" loading="eager" decoding="async"></button>
+          <button class="plate__frame" type="button" aria-label="放大"><img src="../images/series/hana/sm-02.jpg" data-full="../images/series/hana/02.jpg" alt="哈娜 02" loading="eager" decoding="async"></button>
           <figcaption class="note"><span class="note__d">15:18　74mm · f/3.5 · 1/100 · ISO 220</span></figcaption>
         </div>
       </figure>
     </section>
     <section class="sp sp--screen">
-    <div class="row row--3" style="--sum:3.6667; --n:3">
-      <figure class="plate" data-no="03" data-light="#142116" style="--ar:2/3; --r:0.6667; --pos:50% 50%">
+    <div class="row row--3" style="--sum:3.6667;--n:3">
+      <figure class="plate" data-no="03" data-light="#142116" style="--ar:2/3;--r:0.6667;--pos:50% 50%">
         <div class="plate__body">
           <img class="glow" src="../images/series/hana/glow-03.webp" alt="" aria-hidden="true" loading="eager" decoding="async">
-          <button class="plate__frame" type="button"  aria-label="放大"><img src="../images/series/hana/sm-03.jpg" data-full="../images/series/hana/03.jpg" alt="哈娜 03" loading="eager" decoding="async"></button>
+          <button class="plate__frame" type="button" aria-label="放大"><img src="../images/series/hana/sm-03.jpg" data-full="../images/series/hana/03.jpg" alt="哈娜 03" loading="eager" decoding="async"></button>
           <figcaption class="note"><span class="note__d">17:37　75mm · f/5.6 · 1/80 · ISO 200</span></figcaption>
         </div>
       </figure>
-      <figure class="plate" data-no="04" data-light="#171519" style="--ar:3/2; --r:1.5; --pos:50% 50%">
+      <figure class="plate" data-no="04" data-light="#171519" style="--ar:3/2;--r:1.5;--pos:50% 50%">
         <div class="plate__body">
           <img class="glow" src="../images/series/hana/glow-04.webp" alt="" aria-hidden="true" loading="eager" decoding="async">
-          <button class="plate__frame" type="button"  aria-label="放大"><img src="../images/series/hana/sm-04.jpg" data-full="../images/series/hana/04.jpg" alt="哈娜 04" loading="eager" decoding="async"></button>
+          <button class="plate__frame" type="button" aria-label="放大"><img src="../images/series/hana/sm-04.jpg" data-full="../images/series/hana/04.jpg" alt="哈娜 04" loading="eager" decoding="async"></button>
           <figcaption class="note"><span class="note__d">18:38　49mm · f/2.8 · 1/80 · ISO 720</span></figcaption>
         </div>
       </figure>
-      <figure class="plate" data-no="05" data-light="#1c1411" style="--ar:3/2; --r:1.5; --pos:50% 50%">
+      <figure class="plate" data-no="05" data-light="#1c1411" style="--ar:3/2;--r:1.5;--pos:50% 50%">
         <div class="plate__body">
           <img class="glow" src="../images/series/hana/glow-05.webp" alt="" aria-hidden="true" loading="eager" decoding="async">
-          <button class="plate__frame" type="button"  aria-label="放大"><img src="../images/series/hana/sm-05.jpg" data-full="../images/series/hana/05.jpg" alt="哈娜 05" loading="eager" decoding="async"></button>
+          <button class="plate__frame" type="button" aria-label="放大"><img src="../images/series/hana/sm-05.jpg" data-full="../images/series/hana/05.jpg" alt="哈娜 05" loading="eager" decoding="async"></button>
           <figcaption class="note"><span class="note__d">18:39　28mm · f/2.8 · 1/80 · ISO 1250</span></figcaption>
         </div>
       </figure>
     </div>
     </section>
     <section class="sp sp--single sp--r">
-    <figure class="plate" data-no="06" data-light="#1e1a18" style="--ar:3/2; --r:1.5; --pos:50% 50%">
+    <figure class="plate" data-no="06" data-light="#1e1a18" style="--ar:3/2;--r:1.5;--pos:50% 50%">
         <div class="plate__body">
           <img class="glow" src="../images/series/hana/glow-06.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <button class="plate__frame" type="button"  aria-label="放大"><img src="../images/series/hana/sm-06.jpg" data-full="../images/series/hana/06.jpg" alt="哈娜 06" loading="lazy" decoding="async"></button>
+          <button class="plate__frame" type="button" aria-label="放大"><img src="../images/series/hana/sm-06.jpg" data-full="../images/series/hana/06.jpg" alt="哈娜 06" loading="lazy" decoding="async"></button>
           <figcaption class="note"><span class="note__d">18:39　64mm · f/2.8 · 1/80 · ISO 1400</span></figcaption>
         </div>
       </figure>
@@ -141,10 +143,7 @@
     </div>
   </dialog>
 
-  <script src="../text.js?v=768c7423" defer></script>
-  <script src="../flow.js?v=fb9c13b5" defer></script>
-  <script src="../home.js?v=4ae7cf5d" defer></script>
-  <script src="../book.js?v=f089b040" defer></script>
-  <script src="../decor.js?v=e5a5c582" defer></script>
+  <script type="application/json" id="decor-motifs">{"bokeh":{"move":"breathe","size":[36,88],"w":4,"a":0.9,"soft":true,"svg":["<defs><radialGradient id=\"g-bk1\"><stop offset=\"0\" stop-color=\"#ffe7a8\" stop-opacity=\".42\"/><stop offset=\".68\" stop-color=\"#ffe7a8\" stop-opacity=\".22\"/><stop offset=\".88\" stop-color=\"#fff3cf\" stop-opacity=\".34\"/><stop offset=\"1\" stop-color=\"#ffe7a8\" stop-opacity=\"0\"/><\/radialGradient><\/defs><circle cx=\"50\" cy=\"50\" r=\"46\" fill=\"url(#g-bk1)\"/>","<defs><radialGradient id=\"g-bk2\"><stop offset=\"0\" stop-color=\"#ffd2a6\" stop-opacity=\".36\"/><stop offset=\".72\" stop-color=\"#ffd2a6\" stop-opacity=\".18\"/><stop offset=\".9\" stop-color=\"#ffe8cc\" stop-opacity=\".28\"/><stop offset=\"1\" stop-color=\"#ffd2a6\" stop-opacity=\"0\"/><\/radialGradient><\/defs><circle cx=\"50\" cy=\"50\" r=\"44\" fill=\"url(#g-bk2)\"/>"]},"spot":{"move":"breathe","size":[60,140],"w":2,"a":0.9,"soft":true,"svg":"<defs><radialGradient id=\"g-spot\"><stop offset=\"0\" stop-color=\"#f5dc8c\" stop-opacity=\".55\"/><stop offset=\".6\" stop-color=\"#f5dc8c\" stop-opacity=\".18\"/><stop offset=\"1\" stop-color=\"#f5dc8c\" stop-opacity=\"0\"/><\/radialGradient><\/defs><ellipse cx=\"50\" cy=\"50\" rx=\"50\" ry=\"38\" fill=\"url(#g-spot)\"/>"}}</script>
+  <script src="../assets/volume.js?v=7e829cd7" defer></script>
 </body>
 </html>

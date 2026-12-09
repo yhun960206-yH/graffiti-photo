@@ -1,0 +1,100 @@
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body, h1, h2, h3, p, figure, dl, dd, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  img { display: block; max-width: 100%; height: auto; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+}
+
+@layer base {
+  html {
+    background: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-spacing-trim: trim-start;
+    text-autospace: normal;
+  }
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--f-sans);
+    font-weight: 300;
+    font-size: var(--t-body);
+    line-height: 2;
+    letter-spacing: .04em;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    line-break: strict;
+  }
+  main { position: relative; z-index: 2; overflow-x: clip; }
+  h1, h2, h3 { font-weight: inherit; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--ink); color: var(--paper); }
+  :focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
+  .skip {
+    position: absolute; left: -999px; top: 8px; z-index: 100;
+    background: var(--ink); color: var(--paper); padding: 8px 14px;
+  }
+  .skip:focus { left: 8px; }
+  .sr {
+    position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .t-note { font-size: var(--t-note); line-height: 1.9; letter-spacing: .16em; color: var(--mute); }
+
+  /* 静态细颗粒纸纹层（预烘焙小瓦片，零实时 SVG 滤镜开销） */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .07;
+    background: url("../images/grain.webp") repeat 0 0 / 96px 96px;
+  }
+}
+
+@layer motion {
+  .fx [data-fx] .ch { display: inline-block; }
+  .fx [data-fx="ink"] .ch {
+    opacity: 0;
+    filter: blur(4px);
+    transform: scale(1.18);
+    transition: opacity .85s var(--e-soft), filter .9s var(--e-soft), transform 1.05s var(--e-soft);
+    transition-delay: calc(80ms + var(--i) * 90ms);
+  }
+  .fx [data-fx="rise"] .ch {
+    opacity: 0;
+    transform: translateY(.45em);
+    transition: opacity .7s var(--e-soft), transform .85s var(--e-soft);
+    transition-delay: calc(var(--i) * 32ms);
+  }
+  .fx [data-fx].is-in .ch { opacity: 1; filter: none; transform: none; }
+  .fx [data-fx].is-done .ch { transition: none !important; filter: none !important; transform: none !important; }
+  .is-decoding .ch:not(.ok) { opacity: .4; }
+}
+
+@layer capture {
+  @media (max-aspect-ratio: 1/3), print {
+    .decor { position: absolute; inset: auto; left: 0; top: 0; }
+    .ambient { display: none !important; }
+    .plate { --cp: 1 !important; }
+    .note__t { color: var(--ink) !important; }
+    [data-fx] .ch { opacity: 1 !important; filter: none !important; transform: none !important; }
+    .sp, .row, .pair { display: block !important; position: relative !important; top: auto !important; }
+    .cv { --cv-p: 0 !important; }
+    .cv__img, .cv__t, .cv__base { opacity: 1 !important; }
+    .cv__blur { opacity: 0 !important; }
+    .plate { position: relative !important; top: auto !important; visibility: visible !important; content-visibility: visible !important; }
+    .plate__frame, .plate__frame img { transform: none !important; box-shadow: none !important; }
+    .plate__frame::after { opacity: 0 !important; }
+    .note, .tale, .vi__text p, .vi__date, .vi__meta, .vend > *, .about > *, .close > *, .cv__t, .cv__lede, .cv__meta, .cv__no, .hx__top, .hx__t, .hx__dir { translate: none !important; }
+    .dc__m { animation: none !important; }
+    .dc { translate: none !important; }
+    .bar { position: absolute !important; transform: none !important; }
+  }
+  @media print {
+    .bar, .lb, .toast { display: none !important; }
+    .decor { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  }
+}

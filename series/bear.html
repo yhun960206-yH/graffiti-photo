@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- 由 tools/build-series.mjs 生成：请改 tools/series-data.mjs 后重新运行，不要直接改这个文件 -->
+  <!-- 由 app/builder/build.mjs 自动生成：修改图片数据请改 data/media/volumes.mjs，修改文案请改 data/copy/volumes/bear.md -->
   <title>小熊帽 · 涂鸦</title>
   <meta name="description" content="小熊帽 · 2025.01.19 · 5 张 · 涂鸦的摄影作品。">
   <meta name="theme-color" content="#1c140e">
@@ -14,11 +14,13 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="../fonts/serif.woff2?v=2f7866e2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="../fonts/sans.woff2?v=a28499ef" crossorigin>
-  <link rel="preload" as="image" href="../images/series/bear/03.jpg" imagesrcset="../images/series/bear/sm-03.jpg 900w, ../images/series/bear/03.jpg 2400w" imagesizes="(max-width: 768px) 100vw, 75vw">
-  <link rel="stylesheet" href="../base.css?v=92df7875">
-  <link rel="stylesheet" href="../book.css?v=548d3e40">
+  <link rel="preload" as="image" href="../images/series/bear/03.jpg" imagesrcset="../images/series/bear/sm-03.jpg 900w, ../images/series/bear/03.jpg 2400w" imagesizes="(max-width: 768px) 100vw, 75vw" fetchpriority="high">
+  <link rel="stylesheet" href="../assets/volume.css?v=1755b803">
+  <script>document.documentElement.classList.add('js')</script>
+  <script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"*"},{"not":{"href_matches":"#*"}}]},"eagerness":"moderate"}]}</script>
 </head>
-<body class="book theme-night" style="background-color:#1c140e" data-decor="bear curl camera">
+<body class="book theme-night" style="background-color:#1c140e;--ambient-bg:#1c140e" data-decor="bear curl camera">
+  <div class="ambient" aria-hidden="true"></div>
   <a class="skip" href="#plates">跳到作品</a>
   <header class="bar" data-bar>
     <a class="bar__home" href="../index.html#works">涂鸦</a>
@@ -44,37 +46,37 @@
 
     <div class="plates" id="plates">
     <section class="sp sp--screen">
-    <div class="row row--2" style="--sum:1.3333; --n:2">
-      <figure class="plate" data-no="02" data-light="#25201c" style="--ar:2/3; --r:0.6667; --pos:50% 50%">
+    <div class="row row--2" style="--sum:1.3333;--n:2">
+      <figure class="plate" data-no="02" data-light="#25201c" style="--ar:2/3;--r:0.6667;--pos:50% 50%">
         <div class="plate__body">
           <img class="glow" src="../images/series/bear/glow-01.webp" alt="" aria-hidden="true" loading="eager" decoding="async">
-          <button class="plate__frame" type="button"  aria-label="放大"><img src="../images/series/bear/sm-01.jpg" data-full="../images/series/bear/01.jpg" alt="小熊帽 02" loading="eager" decoding="async"></button>
+          <button class="plate__frame" type="button" aria-label="放大"><img src="../images/series/bear/sm-01.jpg" data-full="../images/series/bear/01.jpg" alt="小熊帽 02" loading="eager" decoding="async"></button>
           <figcaption class="note"><span class="note__d">16:35　f/2.8 · 1/200 · ISO 1000</span></figcaption>
         </div>
       </figure>
-      <figure class="plate" data-no="03" data-light="#312c28" style="--ar:2/3; --r:0.6667; --pos:50% 50%">
+      <figure class="plate" data-no="03" data-light="#312c28" style="--ar:2/3;--r:0.6667;--pos:50% 50%">
         <div class="plate__body">
           <img class="glow" src="../images/series/bear/glow-02.webp" alt="" aria-hidden="true" loading="eager" decoding="async">
-          <button class="plate__frame" type="button"  aria-label="放大"><img src="../images/series/bear/sm-02.jpg" data-full="../images/series/bear/02.jpg" alt="小熊帽 03" loading="eager" decoding="async"></button>
+          <button class="plate__frame" type="button" aria-label="放大"><img src="../images/series/bear/sm-02.jpg" data-full="../images/series/bear/02.jpg" alt="小熊帽 03" loading="eager" decoding="async"></button>
           <figcaption class="note"><span class="note__d">16:35　f/2.8 · 1/200 · ISO 900</span></figcaption>
         </div>
       </figure>
     </div>
     </section>
     <section class="sp sp--scroll">
-    <figure class="plate" data-no="04" data-light="#1e1813" style="--ar:1/2; --r:0.5; --pos:50% 30%">
+    <figure class="plate" data-no="04" data-light="#1e1813" style="--ar:1/2;--r:0.5;--pos:50% 30%">
         <div class="plate__body">
           <img class="glow" src="../images/series/bear/glow-04.webp" alt="" aria-hidden="true" loading="eager" decoding="async">
-          <button class="plate__frame" type="button"  aria-label="放大"><img src="../images/series/bear/sm-04.jpg" data-full="../images/series/bear/04.jpg" alt="小熊帽 04" loading="eager" decoding="async"></button>
+          <button class="plate__frame" type="button" aria-label="放大"><img src="../images/series/bear/sm-04.jpg" data-full="../images/series/bear/04.jpg" alt="小熊帽 04" loading="eager" decoding="async"></button>
           <figcaption class="note"><span class="note__d">16:41　f/2.8 · 1/200 · ISO 1100</span></figcaption>
         </div>
       </figure>
     </section>
     <section class="sp sp--single sp--r">
-    <figure class="plate" data-no="05" data-light="#211911" style="--ar:2/3; --r:0.6667; --pos:50% 50%">
+    <figure class="plate" data-no="05" data-light="#211911" style="--ar:2/3;--r:0.6667;--pos:50% 50%">
         <div class="plate__body">
           <img class="glow" src="../images/series/bear/glow-05.webp" alt="" aria-hidden="true" loading="eager" decoding="async">
-          <button class="plate__frame" type="button"  aria-label="放大"><img src="../images/series/bear/sm-05.jpg" data-full="../images/series/bear/05.jpg" alt="小熊帽 05" loading="eager" decoding="async"></button>
+          <button class="plate__frame" type="button" aria-label="放大"><img src="../images/series/bear/sm-05.jpg" data-full="../images/series/bear/05.jpg" alt="小熊帽 05" loading="eager" decoding="async"></button>
           <figcaption class="note"><span class="note__d">17:27　f/2.8 · 1/125 · ISO 1250</span></figcaption>
         </div>
       </figure>
@@ -134,10 +136,7 @@
     </div>
   </dialog>
 
-  <script src="../text.js?v=768c7423" defer></script>
-  <script src="../flow.js?v=fb9c13b5" defer></script>
-  <script src="../home.js?v=4ae7cf5d" defer></script>
-  <script src="../book.js?v=f089b040" defer></script>
-  <script src="../decor.js?v=e5a5c582" defer></script>
+  <script type="application/json" id="decor-motifs">{"bear":{"move":"bob","size":[28,46],"w":3,"a":0.9,"svg":"<circle cx=\"24\" cy=\"30\" r=\"14\" fill=\"#8b5e3c\"/><circle cx=\"76\" cy=\"30\" r=\"14\" fill=\"#8b5e3c\"/><circle cx=\"24\" cy=\"30\" r=\"6.5\" fill=\"#d9ab82\"/><circle cx=\"76\" cy=\"30\" r=\"6.5\" fill=\"#d9ab82\"/><circle cx=\"50\" cy=\"57\" r=\"31\" fill=\"#8b5e3c\"/><ellipse cx=\"50\" cy=\"68\" rx=\"13\" ry=\"10\" fill=\"#d9ab82\"/><circle cx=\"39\" cy=\"53\" r=\"3.2\" fill=\"#2a1d14\"/><circle cx=\"61\" cy=\"53\" r=\"3.2\" fill=\"#2a1d14\"/><ellipse cx=\"50\" cy=\"63\" rx=\"4.5\" ry=\"3.2\" fill=\"#2a1d14\"/>"},"curl":{"move":"tumble","size":[16,26],"w":3,"a":0.8,"svg":"<path d=\"M50 44 a6 6 0 1 1 -6 6 a12 12 0 1 1 12 12 a18 18 0 1 1 -18 -18 a24 24 0 1 1 24 24\" fill=\"none\" stroke=\"#c4a37a\" stroke-width=\"6\" stroke-linecap=\"round\"/>"},"camera":{"move":"bob","size":[28,40],"w":1,"a":0.75,"svg":"<rect x=\"26\" y=\"24\" width=\"20\" height=\"14\" rx=\"3\" fill=\"#2b2a27\"/><rect x=\"12\" y=\"34\" width=\"76\" height=\"46\" rx=\"7\" fill=\"#efe9dd\" stroke=\"#2b2a27\" stroke-width=\"3.5\"/><rect x=\"12\" y=\"44\" width=\"76\" height=\"8\" fill=\"#8b5e3c\"/><circle cx=\"50\" cy=\"58\" r=\"17\" fill=\"#2b2a27\"/><circle cx=\"50\" cy=\"58\" r=\"8\" fill=\"#6f8191\"/><circle cx=\"46\" cy=\"54\" r=\"2.5\" fill=\"#fff\"/><rect x=\"70\" y=\"38\" width=\"10\" height=\"4\" rx=\"1\" fill=\"#2b2a27\"/>"}}</script>
+  <script src="../assets/volume.js?v=7e829cd7" defer></script>
 </body>
 </html>

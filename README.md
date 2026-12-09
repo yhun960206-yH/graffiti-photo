@@ -1,91 +1,74 @@
-# 涂鸦 — 个人摄影作品站
+# 涂鸦 — 个人摄影作品站（微服务三层架构）
 
-纯静态个人摄影画册网站（原生 HTML + CSS + JS，零前端框架），托管于 GitHub Pages。
+纯静态个人摄影画册网站（零外部前端框架、零运行时第三方依赖），托管于 GitHub Pages。
 
 - **线上地址**：https://yhun960206-yh.github.io/graffiti-photo/
 - **仓库地址**：https://github.com/yhun960206-yH/graffiti-photo
 - **当前收录**：**十七卷 · 215 张**（2024.02 – 2026.03，按时间倒序排列）
 
-## 现收作品一览
+## 架构设计（微服务三层解耦）
 
-| 卷号 | 卷名 | 目录 (`slug`) | 题材 | 日期 | 张数 |
-|---|---|---|---|---|---:|
-| 一 | 阿瞒·汉服 | `aman` | 人像 · 汉服 | 2026.03.10 | 5 |
-| 二 | 小玖·假如是拍立得 | `polaroid` | 人像 · 拍立得 | 2026.03.06 | 8 |
-| 三 | 饺椒·雷姆私设 | `rem` | 人像 · 私设 | 2026.02.15 | 46 |
-| 四 | 冥汐·重返未来 1999 | `mingxi` | 人像 · 角色 | 2026.02.07 | 11 |
-| 五 | 巷子里 | `lane` | 人像 · 街头 | 2026.02.04 | 25 |
-| 六 | 稻序·私设 | `daoxu` | 人像 · 私设 | 2026.01.01 | 12 |
-| 七 | 新一与毛利兰 | `yearend` | 人像 | 2025.12.31 | 15 |
-| 八 | 小熊帽 | `bear` | 人像 · 室内 | 2025.01.19 | 5 |
-| 九 | 小渝·JK | `xiaoyu` | 人像 · JK | 2025.01.10 | 7 |
-| 十 | 冬日的列车 | `train` | 人像 | 2025.01.10 | 8 |
-| 十一 | yǔyǔ·生日 | `birthday` | 人像 · 生日 | 2024.09.23 | 12 |
-| 十二 | 初初·琳妮特 | `lynette` | 人像 · 角色 | 2024.09.17 | 7 |
-| 十三 | 婚礼·玫瑰心情 | `wedding` | 人像 · 花嫁 | 2024.09.16 | 8 |
-| 十四 | 哈娜 | `hana` | 人像 | 2024.09.16 | 6 |
-| 十五 | 五月的树荫 | `summer` | 人像 | 2024.05.01 | 19 |
-| 十六 | 辣条·甜品店 | `cafe` | 人像 · 室内 | 2024.03.11 | 6 |
-| 十七 | 小美·咖啡馆 | `xiaomei` | 人像 · 咖啡馆 | 2024.02.04 | 15 |
+从网站实际功能反推，将全站拆分为彼此解耦的三大层次与若干单职责微服务模块——新增或修改功能仅影响 1 个或极少数模块：
 
-## 画面与交互设计
+```text
+data/                          # 【数据层】纯数据与只读数据服务（零 DOM / 零样式耦合）
+├── media/                     #   图片服务：卷册编排 volumes.mjs、OKLab 光照 lighting.json、media.service.mjs
+├── copy/                      #   文案服务：全站文案 site.mjs、各卷文案 volumes/*.md、copy.service.mjs
+├── profile/                   #   个人介绍服务：profile.mjs、profile.service.mjs
+├── contact/                   #   联系方式服务：contact.mjs、contact.service.mjs
+└── index.mjs                  #   数据层统一网关
 
-- **首页封面与目录**：整屏封面照片，竖排标题与手风琴式目录压在图上；点开一卷时在下方展开缩略图条并切换封面背景与页面底色。背景图按**当前浏览器窗口宽高比**自动匹配该卷的横图或竖图；若无匹配方向（如横屏窗口打开仅含竖图的卷），则自动将竖图完整居右、左侧以图片左边缘颜色无缝渐变延伸（竖屏无竖图时对称居顶并向下延伸）。
-- **统一粘性堆叠画册**：每一卷采用「封面 → 简介 → 统一粘性堆叠卡片流（`.plates`）→ 卷尾跋文卡」结构。横幅与竖幅共用同一堆叠容器，滑到视口中心时稳稳驻留，下一张带微倾角度覆盖其上；被压两层以上的旧卡片自动隐藏并释放 GPU 图层，长卷（如 46 张）快速滑动也不会内存暴涨。
-- **封面过渡与卷尾跋文卡**：封面滚出时平滑叠加预烘焙模糊层（`blur-NN.webp`）并淡出标题；卷尾跋文卡在手机端呈 `9:16` 竖卡、桌面端呈 `16:9` 宽屏双栏，配朱红印章与上下卷快捷导航。
-- **幻灯片透光与预烘焙光晕**：`tools/light.py` 在 OKLab 色彩空间为每张照片计算低饱和深色底纸（写入 `tools/light.json`），并离线生成四周洇开的无损光晕图 `glow-NN.webp` 与模糊层 `blur-NN.webp`；纸面叠一层静态细颗粒 `images/grain.webp` 消除暗色渐变色带。滚动时零实时滤镜计算。
-- **背景插画视差层**：`decor.js` 为各卷定制专属 SVG 插画（金步摇、拍立得、青花碎瓷、侦探物件、小熊、山茶、猫咪、蓝宝石、散景光斑等），按页面确定性排布在留白处并避让图片与文字，分 4 个景深层在统一 rAF 循环中平滑移动。
-- **看图体验与长截图兼容**：
-  - 先加载 `900px` 缩略图，页面静止约 `0.26s` 后（桌面端）再后台解码替换为 `2400px` 原图；点击图片打开原生 `<dialog>` 大图灯箱，支持键盘与移动端手势切图。
-  - 所有几何位置仅在页面尺寸变化时单次批量测量，滚动期只写变换样式，避免 layout thrashing。
-  - 长截图或打印时（`@media (max-aspect-ratio: 1/3), print`）自动复位动效与粘性定位并补全原图；网址后加 `?still` 可查看静止版。
+app/                           # 【应用层】业务逻辑、构建编排与运行时微内核
+├── builder/                   #   构建期应用服务（编译静态页面、按页打包资源、完整性校验）
+│   ├── build.mjs              #     构建编排器
+│   └── services/              #     home/volume/profile/error/proof 装配 + CSS/JS 打包 + integrity 校验
+├── pipeline/                  #   离线管线服务：light.py（光照）、fonts.py（字体子集）、publish.mjs（发布）
+└── runtime/                   #   运行时应用微服务（零全局污染，按页按需装配）
+    ├── kernel/                #     bus.js（故障隔离事件总线）、scheduler.js（统一 rAF 调度）、registry.js（熔断启动）
+    ├── services/              #     navbar / directory / backdrop / media-loader / lightbox / contact
+    └── entries/               #     home.entry.js / volume.entry.js / profile.entry.js
 
-## 文件结构
+presentation/                  # 【外观层】设计 Token、组件样式与 GPU 合成动效
+├── styles/                    #   原子样式模块（tokens / fonts / base / components/* / pages/*）
+└── effects/                   #   视觉动效微服务（stack-motion / caption-reveal / cover-blur / ambient-light / text-fx / decor-engine / decor-motifs.registry）
 
-| 文件 / 目录 | 作用 |
+assets/                        # 构建产物（每页仅 1 个压缩 CSS + 1 个压缩 JS，带 SHA-1 内容指纹）
+tests/                         # 自动化测试与完整性校验套件（node --test tests/*.test.mjs）
+```
+
+## 核心性能与稳定性提升
+
+- **单调度器零回流管线**：全站仅注册 1 个 passive scroll 监听、1 个 `ResizeObserver` 与 1 条 rAF 循环，严格分离 `layout:measure`（只读）与 `scroll:frame`（只写），彻底消除强制同步回流。
+- **O(log N) 空间窗口 + 深埋卡片显存释放**：46 张长卷滚动时通过二分查找仅计算视口附近 3–4 张卡片，被压 2 层以上的卡片自动隐藏并释放 GPU 图层。
+- **零全页重绘环境透光层**：交互期以固定视口大小的 `.ambient` 替代超长背景渐变，消除数万像素瓦片光栅化；长截图与打印模式自动切换为静态多段渐变。
+- **按页摇树裁剪（Tree-Shaking）**：背景 SVG 插画按页面实际使用量单独注入（单卷仅下发 1–6 种矢量图，而非全站 27 种）；每页仅加载 1 个压缩 CSS + 1 个压缩 JS（Brotli 后约 4–11 KB）。
+- **零等待交互体验**：`<script type="speculationrules">` + 悬停预取卷册页 + 灯箱相邻 ±1 张原图预解码 + 首页 `<head>` 同步防闪烁标记（零 CLS）。
+- **单模块异常熔断 + 构建期完整性校验**：每个运行时服务均包裹在隔离错误边界内；构建期自动校验 215 张图片、光照数据、插画引用与 JS 语法，拦截断图与坏构建。
+
+## 常见维护（单模块修改）
+
+| 需求 | 只需修改的模块 |
 |---|---|
-| `index.html` | 首页（目录 `@works`、季节 `@season`、统计 `@total`、年份 `@year` 由构建脚本自动更新） |
-| `about.html` / `about.css` | 个人信息名片页（点击全站任意朱红印章 `.seal` 进入） |
-| `series/*.html` | 各卷独立页面，**由 `tools/build-series.mjs` 自动生成，勿手改** |
-| `404.html` | 深色极简 404 页 |
-| `base.css` | 共用基础：CSS `@layer` 分层、设计 Token、自托管字体、顶栏、朱印、封面、图注、灯箱、动效与长截图规则 |
-| `home.css` / `book.css` | 首页样式 / 内页统一堆叠流、卷尾跋文卡与特色背景肌理 |
-| `flow.js` | 核心滚动引擎：卡片粘性堆叠与微倾、深埋卡片释放、图注/故事进度、封面模糊淡化、整页透光渐变、空闲原图升级 |
-| `decor.js` | 背景插画库与 4 层景深视差引擎 |
-| `dir.js` | 首页目录展开、缩略图按需加载重试、桌面横图/手机竖图自适应切背景 |
-| `text.js` | 文字动效：`ink` 墨晕 · `rise` 逐字浮现 · `decode` 解码 · `tale` 随滚动展开 |
-| `home.js` / `book.js` | 顶栏显隐与当前张数计数 / 原生大图灯箱 |
-| `copy/<slug>.md` | **文案源**：卷名、简介、正文、每张图的标题和故事 |
-| `tools/series-data.mjs` | **作品元数据**：顺序、日期、器材、EXIF 参数、裁切、封面焦点、`spreads` 顺序、背景 `decor` |
-| `tools/light.py` / `tools/light.json` | 离线计算 OKLab 底色、生成 `glow-NN.webp` 与 `blur-NN.webp` |
-| `tools/build-series.mjs` / `tools/copy.mjs` | 静态页面生成器、缓存版本号注入（`?v=<sha1>`）、文案长度/缺字检查与校对页 `proof.html` |
-| `tools/fonts.py` / `fonts/` | 自托管 Noto Serif SC / Noto Sans SC 可变字体按需子集化（保留竖排特性） |
-| `publish.cmd` / `tools/publish.mjs` | 一键发布脚本（自动探测本机代理，无代理时自动直连） |
-| `.github/workflows/build.yml` | GitHub Actions 自动生成网页、增量收字、回写仓库并发布 GitHub Pages |
+| 修改某卷文案 / 标题 / 故事 | `data/copy/volumes/<slug>.md` |
+| 修改个人介绍 / 器材 / 标签 | `data/profile/profile.mjs` |
+| 公开或修改联系方式 / 版权 | `data/contact/contact.mjs`（将对应渠道 `visible` 改为 `true`） |
+| 新增一卷照片 | 放入 `images/series/<slug>/` → 更新 `data/media/volumes.mjs` → 新增 `data/copy/volumes/<slug>.md` → `python app/pipeline/light.py <slug>` |
+| 新增背景插画 | `presentation/effects/decor-motifs.registry.js` |
+| 调整页面样式或动效 | `presentation/styles/...` 或 `presentation/effects/...` |
 
-## 写文案 · 校对 · 发布
-
-1. **写文案**：编辑 `copy/<slug>.md`（卷名、简介、正文、单图 `## NN 标题` 与下方故事）。带 `【待审】` 的条目不会在网站显示该标记，但会在校对页高亮提醒。
-2. **本地校对**：运行 `node tools/build-series.mjs`，用浏览器打开生成的 `proof.html`（已写入 `.gitignore`，不会发布），检查每张图的排序、字数提示及字体缺字情况。
-3. **发布**：
-   - **电脑端**：双击 `publish.cmd`（或命令行 `publish.cmd 这次改了什么`），脚本会自动拉取远端改动 → 生成页面 →（若存在 `../_fonts-src`）更新字体 → 提交并推送。
-   - **手机 / 网页端**：直接在 GitHub 修改 `copy/*.md` 并提交到 `main`，GitHub Actions 会自动完成生成网页、字体收字、回写提交（`自动生成：网页与字体`）与部署，约 1–2 分钟上线。
-
-## 新增一卷
-
-1. 将照片放入 `images/series/<slug>/`：原图 `01.jpg …`（长边约 2400px，已清除隐私 EXIF）与缩略图 `sm-01.jpg …`（长边约 900px）。
-2. 在 `tools/series-data.mjs` 的 `volumes` 顶部照现有格式新增一项（并在 `decor.js` 中复用或新增背景插画 motif）。
-3. 新建 `copy/<slug>.md` 填写卷名（及可选的简介、正文、图题、故事）。
-4. 运行光照与模糊层预处理（支持单卷增量，依赖 `pillow`、`numpy`、`scipy`）：
-   ```bash
-   python tools/light.py <slug>
-   ```
-5. 运行 `node tools/build-series.mjs` 本地预览确认，再执行 `publish.cmd` 发布。
-
-## 本地预览
+## 本地构建、测试与发布
 
 ```bash
+# 构建静态站点与校对页 proof.html
+node app/builder/build.mjs
+
+# 运行自动化校验测试
+node --test tests/*.test.mjs
+
+# 本地预览（可追加 ?still 查看静止版）
 python -m http.server 5191 --bind 127.0.0.1
 ```
 
-访问 `http://127.0.0.1:5191/`（可在网址后追加 `?still` 预览无动效静止版）。
+发布方式：
+- **电脑端**：双击 `publish.cmd`（或 `publish.cmd 说明`）。
+- **手机 / 网页端**：直接在 GitHub 修改 `data/` 下任意文件并提交到 `main`，GitHub Actions 会自动运行测试、构建、增量收字并部署至 GitHub Pages。

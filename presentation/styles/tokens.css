@@ -1,0 +1,52 @@
+@layer reset, tokens, base, parts, page, motion, capture;
+
+@layer tokens {
+  :root {
+    --paper: #f2efe7;        /* 生成り */
+    --paper-2: #e6e2d8;
+    --ink: #1d1c1a;          /* 墨 */
+    --ink-soft: #4f4d48;
+    --mute: #8c8a84;
+    --hair: rgba(29, 28, 26, .16);
+    --shu: #b6402c;          /* 朱 —— 印章落款 */
+    --on-image: #fff;
+
+    --f-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    --f-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+
+    --t-display: 11vw;
+    --t-head: 20px;
+    --t-body: 15px;
+    --t-note: 12px;
+
+    --gutter: 22px;
+    --r-img: clamp(3px, .7vw, 10px);
+    --gap: 6px;
+    --sec: 84px;
+    --bar: 52px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --e-soft: cubic-bezier(.22, 1, .36, 1);
+  }
+  @media (min-width: 700px) {
+    :root { --gutter: 44px; --t-display: 8vw; --t-head: 22px; --sec: 180px; }
+  }
+  @media (min-width: 1024px) {
+    :root {
+      --gutter: clamp(56px, 5.5vw, 120px);
+      --gap: 8px;
+      --t-display: clamp(52px, 4.6vw, 92px);
+      --t-head: clamp(20px, 1.4vw, 26px);
+      --t-body: 15.5px;
+      --sec: clamp(200px, 17vw, 300px);
+      --bar: 60px;
+    }
+  }
+  .theme-night {
+    --paper: #000000;
+    --paper-2: #222226;
+    --ink: #ebe9e4;
+    --ink-soft: #b4b1aa;
+    --mute: #7d7b77;
+    --hair: rgba(235, 233, 228, .14);
+  }
+}
