@@ -1,9 +1,18 @@
 @layer parts {
   .is-measuring .plate { position: relative !important; top: auto !important; }
-  .plate { margin: 0; padding-bottom: var(--capspace, 48px); --cp: 1; --l1: 0px; }
+  .plate {
+    margin: 0;
+    padding-bottom: var(--capspace, 48px);
+    --tilt-enter: 0deg;
+    --tilt-rest: 0deg;
+    --tilt-cover: 0deg;
+    --shift-x: 0px;
+  }
   .plate__body { position: relative; }
+
+  /* 光晕层常驻 display:block，仅用 GPU opacity 淡入淡出，绝不在滚动中触发布局重算 */
   .glow {
-    display: none;
+    display: block;
     position: absolute;
     left: -28%;
     top: -28%;
@@ -13,9 +22,14 @@
     z-index: -1;
     pointer-events: none;
     user-select: none;
-    opacity: var(--glow-a, .85);
+    opacity: 0;
+    transition: opacity .52s var(--e-soft);
   }
-  .is-live .glow { display: block; }
+  .plate.is-entered .glow { opacity: .85; }
+  .plate.is-covered .glow { opacity: .22; }
+  .plate.is-deep .glow, .plate.is-buried .glow { opacity: 0; }
+
+  /* 卡片主体：全程保持单一 GPU 合成层，状态切换完全交给合成器线程插值，零 JS 逐帧追赶颤动 */
   .plate__frame {
     position: relative;
     display: block;
@@ -24,35 +38,83 @@
     overflow: hidden;
     background: var(--paper-2);
     border-radius: var(--rs, var(--r-img));
-    transform-origin: var(--zo, 50% 50%);
+    transform-origin: 50% 50%;
     contain: layout paint;
+    transform: translate3d(0, 0, 0) scale(1) rotate(var(--tilt-rest));
+    transition: transform .56s var(--e-soft);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
   }
+  .js .plate:not(.is-entered):not(.is-covered):not(.is-deep):not(.is-buried) .plate__frame {
+    transform: translate3d(0, 14px, 0) scale(.962) rotate(var(--tilt-enter));
+  }
+  .js .plate.is-entered .plate__frame {
+    transform: translate3d(0, 0, 0) scale(1) rotate(var(--tilt-rest));
+  }
+  .js .plate.is-covered .plate__frame {
+    transform: translate3d(var(--shift-x), -10px, 0) scale(.936) rotate(var(--tilt-cover));
+  }
+  .js .plate.is-deep .plate__frame,
+  .js .plate.is-buried .plate__frame {
+    transform: translate3d(calc(var(--shift-x) * 1.5), -16px, 0) scale(.898) rotate(var(--tilt-cover));
+  }
+  .plate.is-active-gpu .plate__frame { will-change: transform; }
+
+  /* 压暗遮罩：纯 GPU opacity 过渡，不再改父级 CSS 变量 */
   .plate__frame::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
     background: #0a0a0c;
-    opacity: var(--dim, 0);
+    opacity: 0;
+    transition: opacity .48s var(--e-soft);
   }
-  .plate__frame img { width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); }
-  .is-live .plate__frame, .is-live .plate__frame img, .is-live .note {
-    will-change: transform;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
+  .plate.is-covered .plate__frame::after { opacity: .34; }
+  .plate.is-deep .plate__frame::after,
+  .plate.is-buried .plate__frame::after { opacity: .52; }
+
+  .plate__frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--pos, 50% 50%);
   }
+
+  /* 卡片隐藏态：两层以下释放合成显存 */
+  .plate {
+    transition: opacity .36s ease;
+  }
+  .plate.is-deep { opacity: .45; }
+  .plate.is-buried {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .plate.is-covered .plate__frame,
+  .plate.is-deep .plate__frame {
+    pointer-events: none;
+  }
+
+  /* 底部渐暗保护条（图注未落位时可读） */
   .plate__body::before {
     content: "";
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
-    height: 38%;
+    height: 36%;
     z-index: 1;
     pointer-events: none;
     background: linear-gradient(to bottom, rgba(10, 10, 12, 0), rgba(10, 10, 12, .42));
-    opacity: calc(1 - var(--cp) * 1.3);
+    opacity: 0;
+    transition: opacity .45s var(--e-soft);
   }
+  .js .plate:not(.is-settled):not(.is-covered):not(.is-deep):not(.is-buried) .plate__body::before {
+    opacity: 1;
+  }
+
+  /* 图注：纯状态类驱动的 GPU 位移与透明度过渡，彻底消除逐帧 CPU 重绘 */
   .note {
     position: absolute;
     left: 0;
@@ -60,13 +122,19 @@
     top: calc(100% + 8px);
     z-index: 2;
     pointer-events: none;
-    opacity: var(--note-a, 1);
-    transform: translate3d(
-      calc((1 - var(--cp)) * var(--note-in, 20px)),
-      calc((var(--cp) - 1) * (var(--l1, 0px) + 8px + var(--note-in, 20px))),
-      0
-    );
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition: transform .52s var(--e-soft), opacity .38s ease;
   }
+  .js .plate:not(.is-settled) .note {
+    transform: translate3d(var(--note-in, 20px), calc(-1 * (var(--l1, 0px) + 8px + var(--note-in, 20px))), 0);
+  }
+  .js .plate.is-covered .note,
+  .js .plate.is-deep .note,
+  .js .plate.is-buried .note {
+    opacity: 0;
+  }
+
   .note__t {
     display: flex;
     align-items: baseline;
@@ -76,9 +144,13 @@
     font-size: 13px;
     line-height: 21px;
     letter-spacing: .2em;
-    color: color-mix(in srgb, var(--ink) calc(var(--cp) * 100%), #fff);
-    text-shadow: 0 0 16px rgba(0, 0, 0, calc(.5 * (1 - var(--cp))));
+    color: var(--ink);
     white-space: nowrap;
+    transition: color .45s var(--e-soft);
+  }
+  .js .plate:not(.is-settled) .note__t {
+    color: #fff;
+    text-shadow: 0 1px 14px rgba(0, 0, 0, .55);
   }
   .note__n { font-family: var(--f-sans); font-weight: 300; font-size: 10px; letter-spacing: .16em; opacity: .75; }
   .note__d {
@@ -88,8 +160,10 @@
     line-height: 1.5;
     letter-spacing: .1em;
     color: var(--mute);
-    opacity: clamp(0, calc((var(--cp) - .6) * 1.15), .42);
+    opacity: .42;
+    transition: opacity .45s var(--e-soft);
   }
+  .js .plate:not(.is-settled) .note__d { opacity: 0; }
 
   .row { display: contents; }
   .row > .plate { width: 100%; min-width: 0; --note-in: 16px; }

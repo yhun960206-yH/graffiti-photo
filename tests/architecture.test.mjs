@@ -98,6 +98,10 @@ test('Build Outputs: HTML pages and minified bundles exist and pass syntax verif
     const code = readFileSync(join(ROOT, jsRel), 'utf8');
     new vm.Script(code, { filename: jsRel });
   }
+  // Regression guard: stack motion must use GPU state transitions, never per-frame inline transform fighting
+  const volumeJs = readFileSync(join(ROOT, 'assets/volume.js'), 'utf8');
+  assert.ok(!volumeJs.includes('p.frame.style.transform'), 'volume.js must not mutate plate frame transform per scroll frame');
+  assert.ok(!volumeJs.includes('p.img.style.transform'), 'volume.js must not counter-scale plate img per scroll frame');
   const ds = loadSiteDataset();
   for (const v of ds.volumes) {
     const html = readFileSync(join(ROOT, 'series', `${v.slug}.html`), 'utf8');

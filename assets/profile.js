@@ -144,13 +144,19 @@ function createScheduler(bus) {
       }, 80);
     }, { passive: true });
 
-    addEventListener('load', () => requestMeasure(false), { once: true });
+    addEventListener('load', () => {
+      if (scrollY < 4) requestMeasure(false);
+    }, { once: true });
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => requestMeasure(false));
+      document.fonts.ready.then(() => {
+        if (scrollY < 4) requestMeasure(false);
+      });
     }
 
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => {
+
+        if (innerWidth === state.vw && scrollY >= 4) return;
         clearTimeout(roTimer);
         roTimer = setTimeout(() => requestMeasure(false), 160);
       }).observe(document.body);

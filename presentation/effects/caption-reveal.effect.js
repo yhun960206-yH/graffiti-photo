@@ -1,11 +1,15 @@
 /**
- * 外观层微服务 · 图注落位与故事展开动效 (Caption & Tale Reveal Effect)
- * 职责：随滚动平滑过渡图注位置（--cp：覆于图面 → 落于图下）与单图故事逐字展开（--sp）。
+ * 外观层微服务 · 零重绘图注落位与故事展开动效 (Caption & Tale Reveal Effect)
+ * 优化：
+ *   - 图注由逐帧写入父级 --cp（触发 color-mix + text-shadow CPU 重绘）改为带迟滞带宽的离散状态类 .is-settled，
+ *     全部过渡由 GPU 合成器执行，滚动期零子树样式失效；
+ *   - 仅当页面存在 .tale 故事文本时才计算 --sp。
  */
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const smooth = t => t * t * (3 - 2 * t);
 const CAP = 52;
+const HYST = 24;
 
 export function createCaptionRevealEffect({ bus, scheduler }) {
   return {
@@ -35,18 +39,20 @@ export function createCaptionRevealEffect({ bus, scheduler }) {
         const still = scheduler.isStill();
         for (let i = 0; i < plates.length; i++) {
           const p = plates[i];
-          if (p.buried && !still) continue;
+          if (p.stage === 'buried' && !still) continue;
           const top = p.top - y;
-          let cp = 1;
-          if (!still && top + p.h > 0 && top < vh + 48) {
-            cp = smooth(clamp((p.stickY + vh * 0.34 - top) / (vh * 0.32)));
+          const line = p.stickY + vh * 0.24;
+          let settled = still || top + p.h <= 0 || top >= vh + 48;
+          if (!settled) {
+            settled = p.settled ? top <= line + HYST : top <= line;
           }
-          cp = Math.round(cp * 40) / 40;
-          if (cp === p.cp) continue;
-          p.cp = cp;
-          p.body.style.setProperty('--cp', cp.toFixed(3));
+          if (settled !== p.settled) {
+            p.settled = settled;
+            p.el.classList.toggle('is-settled', settled);
+          }
         }
 
+        if (!tales.length) return;
         for (let i = 0; i < tales.length; i++) {
           const t = tales[i];
           const top = t.p.top - y;

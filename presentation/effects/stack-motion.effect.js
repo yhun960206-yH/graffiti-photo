@@ -1,15 +1,16 @@
 /**
- * 外观层微服务 · 统一粘性堆叠物理动效 (Stack Motion Effect)
- * 职责：
- *   1. 单次批量测量全部卡片几何坐标（零 layout thrashing）并发布 plates:measured；
- *   2. 滚动期使用二分查找锁定视口邻近卡片窗口 O(log N)，46 张长卷仅计算 ~4 张可见卡片；
- *   3. 自动隐藏并释放被压两层以上的旧卡片 GPU 图层，严控显存占用；
- *   4. 发布 stack:active 事件驱动顶栏当前张数显示，零跨模块 DOM 耦合。
+ * 外观层微服务 · 零颤动合成器堆叠动效 (Zero-Jitter Stack Motion Effect)
+ * 核心原理：
+ *   - 彻底取消在滚动循环中由 JS 逐帧修改卡片 transform（消除主线程与合成器 sticky 1–2 帧相位打架导致的颤动）；
+ *   - 每张卡片的纸张微倾角度在初始化时一次性写入静态 CSS 变量；
+ *   - 滚动时仅通过 O(log N) 二分窗口 + ±28px 迟滞带宽（Hysteresis）切换离散状态类
+ *     （is-entered / is-covered / is-deep / is-buried / is-active-gpu），
+ *     所有缩放、微倾、压暗与淡出 100% 由 GPU 合成器线程平滑插值，丝滑零抖动。
  */
 
-const TILT_ANGLES = [-2.6, 2.2, -1.8, 2.8, -2.3, 1.9, -2.5, 2.1];
+const TILT_ANGLES = [-1.8, 1.5, -1.3, 1.9, -1.6, 1.4, -1.7, 1.5];
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-const smooth = t => t * t * (3 - 2 * t);
+const HYST = 28; // 像素迟滞带宽，防止在阈值边缘微滑时来回抖动
 
 function findActiveIndex(plates, y, vh) {
   let lo = 0;
@@ -34,6 +35,13 @@ export function createStackMotionEffect({ bus, scheduler }) {
       const plates = rawPlates.map((el, idx) => {
         el.style.zIndex = String(idx + 2);
         const isEnd = el.classList.contains('plate--end');
+        const tilt = isEnd ? 0 : TILT_ANGLES[idx % TILT_ANGLES.length];
+        // 静态纸张倾角一次性写入，滚动期永不逐帧改写
+        el.style.setProperty('--tilt-enter', `${(-tilt * 0.45).toFixed(2)}deg`);
+        el.style.setProperty('--tilt-rest', `${(tilt * 0.26).toFixed(2)}deg`);
+        el.style.setProperty('--tilt-cover', `${(tilt * 1.05).toFixed(2)}deg`);
+        el.style.setProperty('--shift-x', `${(tilt > 0 ? 4 : -4)}px`);
+
         return {
           el,
           idx,
@@ -44,24 +52,14 @@ export function createStackMotionEffect({ bus, scheduler }) {
           img: el.querySelector('.plate__frame img'),
           glow: el.querySelector('.glow'),
           isEnd,
-          tiltMax: isEnd ? 0 : TILT_ANGLES[idx % TILT_ANGLES.length],
           top: 0,
           left: 0,
           right: 0,
           h: 0,
           stickY: 88,
-          zs: -1,
-          zi: -1,
-          tilt: 99,
-          tx: 0,
-          ty: 0,
-          dim: 0,
-          noteA: 1,
-          cardA: 1,
-          covered: false,
-          buried: false,
-          live: false,
-          cp: -1,
+          stage: 'idle', // idle | entered | covered | deep | buried
+          gpu: false,
+          settled: false,
           full: false,
           decoded: false,
         };
@@ -71,6 +69,16 @@ export function createStackMotionEffect({ bus, scheduler }) {
       let prevStart = 0;
       let prevEnd = plates.length - 1;
 
+      const setStage = (p, nextStage) => {
+        if (p.stage === nextStage) return;
+        p.stage = nextStage;
+        const cl = p.el.classList;
+        cl.toggle('is-entered', nextStage === 'entered');
+        cl.toggle('is-covered', nextStage === 'covered');
+        cl.toggle('is-deep', nextStage === 'deep');
+        cl.toggle('is-buried', nextStage === 'buried');
+      };
+
       const measure = () => {
         const root = document.documentElement;
         const { vw, vh, y } = scheduler.state;
@@ -79,7 +87,6 @@ export function createStackMotionEffect({ bus, scheduler }) {
         const targetCenter = vw < 768 ? vh * 0.45 : vh * 0.49;
         const rsList = new Array(plates.length);
 
-        // Pass 1: pure reads (zero style writes)
         for (let i = 0; i < plates.length; i++) {
           const p = plates[i];
           const r = p.body.getBoundingClientRect();
@@ -88,13 +95,9 @@ export function createStackMotionEffect({ bus, scheduler }) {
           p.right = r.right;
           p.h = r.height;
           p.stickY = Math.round(clamp(targetCenter - p.h / 2, 58, vh * 0.32));
-          p.zs = -1;
-          p.tilt = 99;
-          p.cp = -1;
           rsList[i] = Math.min(r.width, r.height);
         }
 
-        // Pass 2: pure writes
         if (platesBox && plates.length > 1) {
           const last = plates[plates.length - 1];
           let maxBottom = 0;
@@ -126,135 +129,69 @@ export function createStackMotionEffect({ bus, scheduler }) {
         bus.emit('plates:measured', { plates });
       };
 
-      const updatePlate = (i, y, vh, still) => {
+      const computeStage = (i, y, vh, still) => {
         const p = plates[i];
-        const top = p.top - y;
+        if (still) return 'entered';
+
         const nxt = plates[i + 1] || null;
         const nxt2 = plates[i + 2] || null;
+        const top = p.top - y;
 
-        let fadeOut = 0;
-        if (!still && nxt2) {
+        // 1. 被后续第 2 张彻底盖住 → 隐藏释放 GPU
+        if (nxt2) {
           const n2Top = nxt2.top - y;
-          const start2 = Math.max(nxt.stickY + nxt.h * 0.68, vh * 0.68);
-          fadeOut = smooth(clamp((start2 - n2Top) / Math.max(110, start2 - nxt2.stickY)));
-        }
-
-        const buried = !still && fadeOut >= 0.99;
-        if (buried !== p.buried) {
-          p.buried = buried;
-          p.el.style.visibility = buried ? 'hidden' : '';
-          p.el.style.pointerEvents = buried ? 'none' : '';
-          if (buried && p.live) {
-            p.live = false;
-            p.el.classList.remove('is-live');
+          const buryLine = nxt2.stickY + Math.min(160, nxt2.h * 0.25);
+          const deepLine = Math.max(nxt.stickY + nxt.h * 0.62, vh * 0.64);
+          if (p.stage === 'buried') {
+            if (n2Top <= buryLine + HYST) return 'buried';
+          } else if (n2Top <= buryLine) {
+            return 'buried';
+          }
+          if (p.stage === 'deep') {
+            if (n2Top <= deepLine + HYST) return 'deep';
+          } else if (n2Top <= deepLine) {
+            return 'deep';
           }
         }
-        if (buried) return;
 
-        let overlap = 0;
-        if (!still && nxt) {
+        // 2. 被下一张盖住 → 退入卡堆后层
+        if (nxt) {
           const nTop = nxt.top - y;
-          const startAt = Math.max(p.stickY + p.h * 0.85, vh * 0.78);
-          const endAt = nxt.stickY;
-          overlap = clamp((startAt - nTop) / Math.max(140, startAt - endAt));
-        }
-
-        const near = top < vh * 1.25 && top + p.h > -vh * 0.6;
-        const live = !still && near && overlap < 0.65;
-        let zs = 1;
-        let zi = 1;
-        let tilt = 0;
-        let tx = 0;
-        let ty = 0;
-        let dim = 0;
-        let noteA = 1;
-
-        if (live) {
-          const d = (top - p.stickY) / vh;
-          const e = smooth(clamp(1 - Math.max(0, d) / 0.75));
-          zs = 0.93 + 0.07 * e;
-          zi = 1.08 - 0.08 * e;
-          if (d > 0) {
-            const enter = smooth(clamp(d / 0.7));
-            tilt = -p.tiltMax * 0.45 * enter + p.tiltMax * 0.28 * (1 - enter);
-          } else {
-            tilt = p.tiltMax * 0.28;
+          const coverLine = Math.max(p.stickY + p.h * 0.56, vh * 0.56);
+          if (p.stage === 'covered' || p.stage === 'deep' || p.stage === 'buried') {
+            if (nTop <= coverLine + HYST) return 'covered';
+          } else if (nTop <= coverLine) {
+            return 'covered';
           }
         }
 
-        if (overlap > 0) {
-          const se = smooth(overlap);
-          let extra = 0;
-          if (nxt2) {
-            const o2 = clamp(((nxt.stickY + nxt.h * 0.75) - (nxt2.top - y)) / Math.max(140, nxt.h));
-            extra = smooth(o2);
-          }
-          zs *= (1 - 0.065 * se - 0.04 * extra);
-          tilt = p.tiltMax * (0.28 + 0.85 * se + 0.35 * extra);
-          tx = (p.tiltMax > 0 ? 1 : -1) * (4 * se + 2.5 * extra);
-          ty = -10 * se - 6 * extra;
-          dim = Math.round(clamp(se * 0.34 + extra * 0.18, 0, 0.58) * 40) / 40;
-          noteA = Math.round(clamp(1 - overlap * 2.2, 0, 1) * 20) / 20;
+        // 3. 进入视口阅读区 → 平滑落位
+        const enterLine = vh * 0.84;
+        if (p.stage === 'entered') {
+          if (top <= enterLine + HYST) return 'entered';
+        } else if (top <= enterLine) {
+          return 'entered';
         }
 
-        const covered = overlap > 0.45;
-        if (covered !== p.covered && p.frame) {
-          p.covered = covered;
-          p.frame.style.pointerEvents = covered ? 'none' : '';
-        }
+        return 'idle';
+      };
 
-        const cardA = Math.round((1 - fadeOut) * 20) / 20;
-        if (cardA !== p.cardA) {
-          p.cardA = cardA;
-          p.el.style.opacity = cardA < 1 ? cardA.toFixed(2) : '';
-        }
+      const updatePlate = (i, y, vh, still, inGpuWindow) => {
+        const p = plates[i];
+        const stage = computeStage(i, y, vh, still);
+        setStage(p, stage);
 
-        if (live !== p.live) {
-          p.live = live;
-          p.el.classList.toggle('is-live', live);
-        }
-
-        if (dim !== p.dim && p.frame) {
-          p.dim = dim;
-          p.frame.style.setProperty('--dim', dim ? dim.toFixed(3) : '0');
-          p.body.style.setProperty('--glow-a', Math.max(0, 1 - dim * 1.8).toFixed(2));
-        }
-
-        if (noteA !== p.noteA) {
-          p.noteA = noteA;
-          p.body.style.setProperty('--note-a', String(noteA));
-        }
-
-        if (
-          Math.abs(zs - p.zs) < 0.0004 &&
-          Math.abs(zi - p.zi) < 0.0004 &&
-          Math.abs(tilt - p.tilt) < 0.015 &&
-          Math.abs(tx - p.tx) < 0.1 &&
-          Math.abs(ty - p.ty) < 0.1
-        ) {
-          return;
-        }
-
-        p.zs = zs;
-        p.zi = zi;
-        p.tilt = tilt;
-        p.tx = tx;
-        p.ty = ty;
-
-        if (p.frame) {
-          p.frame.style.transform = (zs === 1 && tilt === 0 && tx === 0 && ty === 0)
-            ? ''
-            : `translate3d(${tx.toFixed(2)}px,${ty.toFixed(2)}px,0) scale3d(${zs.toFixed(4)},${zs.toFixed(4)},1) rotate3d(0,0,1,${tilt.toFixed(3)}deg)`;
-        }
-        if (p.img) {
-          p.img.style.transform = zi === 1 ? '' : `scale3d(${zi.toFixed(4)},${zi.toFixed(4)},1)`;
+        const wantGpu = !still && inGpuWindow && stage !== 'buried';
+        if (wantGpu !== p.gpu) {
+          p.gpu = wantGpu;
+          p.el.classList.toggle('is-active-gpu', wantGpu);
         }
       };
 
       const render = ({ y, vh }) => {
         const still = scheduler.isStill();
         if (still) {
-          for (let i = 0; i < plates.length; i++) updatePlate(i, y, vh, true);
+          for (let i = 0; i < plates.length; i++) updatePlate(i, y, vh, true, false);
           return;
         }
 
@@ -262,15 +199,16 @@ export function createStackMotionEffect({ bus, scheduler }) {
         const start = Math.max(0, anchor - 4);
         const end = Math.min(plates.length - 1, anchor + 3);
 
-        // Ensure plates exiting the previous active window settle cleanly into hidden/rest state
-        for (let i = prevStart; i < start; i++) updatePlate(i, y, vh, false);
-        for (let i = end + 1; i <= prevEnd; i++) updatePlate(i, y, vh, false);
+        for (let i = prevStart; i < start; i++) updatePlate(i, y, vh, false, false);
+        for (let i = end + 1; i <= prevEnd; i++) updatePlate(i, y, vh, false, false);
 
-        for (let i = start; i <= end; i++) updatePlate(i, y, vh, false);
+        for (let i = start; i <= end; i++) {
+          const inGpu = i >= anchor - 2 && i <= anchor + 2;
+          updatePlate(i, y, vh, false, inGpu);
+        }
         prevStart = start;
         prevEnd = end;
 
-        // Emit active plate number for navbar counter
         let activeNo = '01';
         for (let i = anchor; i >= 0; i--) {
           if (plates[i].no && plates[i].top - y < vh * 0.55) {

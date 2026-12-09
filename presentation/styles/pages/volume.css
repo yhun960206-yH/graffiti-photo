@@ -38,8 +38,8 @@
 
   .plates .plate {
     position: sticky;
-    top: var(--stack-top, calc(var(--bar) + 8vh));
-    margin-top: clamp(96px, 16vh, 160px);
+    top: var(--stack-top, calc(var(--bar) + 8svh));
+    margin-top: clamp(96px, 16svh, 160px);
     margin-inline: auto;
     width: min(100%, calc(66svh * var(--r, 1.5)));
   }
@@ -158,12 +158,12 @@
     .vi__text { grid-row: 1; } .vi__meta { grid-row: 2; }
 
     .plates .plate {
-      margin-top: clamp(140px, 20vh, 210px);
+      margin-top: clamp(140px, 20svh, 210px);
       width: min(76vw, calc(70svh * var(--r, 1.5)));
     }
     .plates .plate--end {
       width: min(78vw, 980px, calc(72svh * 16 / 9));
-      top: calc(var(--bar) + 7vh);
+      top: calc(var(--bar) + 7svh);
     }
     .vend-card { aspect-ratio: 16 / 9; min-height: 0; }
     .vend-card__in { display: grid; grid-template-columns: 1.28fr 1fr; align-items: stretch; }
