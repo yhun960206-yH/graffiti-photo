@@ -1,8 +1,8 @@
 @layer page {
-  /* ───── 零全页重绘的环境透光层（替代 50,000px 超长背景渐变） ───── */
+  /* ───── 零全页重绘的环境透光层（替代 50,000px 超长背景渐变；上下溢画防止 iOS 动态工具栏露底） ───── */
   .ambient {
     position: fixed;
-    inset: 0;
+    inset: -120px 0;
     z-index: 0;
     pointer-events: none;
     background-color: var(--ambient-bg, var(--paper));

@@ -404,20 +404,29 @@ function createBackdropService({ bus }) {
       if (!bg) return;
 
       const baseLayer = bg.querySelector('[data-base]') || bg.querySelector('.hx__layer');
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      const defaultTheme = themeMeta ? themeMeta.content : '#141416';
       const layers = new Map();
       let activeButton = null;
       let tokenSeq = 0;
+
+      const syncSurfaceColor = color => {
+        const c = color || defaultTheme;
+        document.documentElement.style.backgroundColor = c;
+        document.body.style.backgroundColor = color || '';
+        if (themeMeta && c) themeMeta.content = c;
+      };
 
       const show = picked => {
         const token = ++tokenSeq;
         if (!picked) {
           bg.querySelectorAll('.hx__layer').forEach(el => el.classList.toggle('is-on', el === baseLayer));
           bg.classList.remove('is-right', 'is-top');
-          document.body.style.backgroundColor = '';
+          syncSurfaceColor('');
           return;
         }
 
-        document.body.style.backgroundColor = picked.light || '';
+        syncSurfaceColor(picked.light || '');
 
         let entry = layers.get(picked.src);
         if (!entry) {

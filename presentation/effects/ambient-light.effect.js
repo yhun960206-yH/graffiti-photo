@@ -31,14 +31,15 @@ export function createAmbientLightEffect({ bus, scheduler }) {
   return {
     name: 'ambient-light',
     init() {
+      const rootEl = document.documentElement;
       const ambientEl = document.querySelector('.ambient');
       const barEl = document.querySelector('.bar');
       const themeMeta = document.querySelector('meta[name="theme-color"]');
 
       let stops = [];
-      let lastAmbientKey = '';
-      let lastBarKey = '';
+      let lastKey = '';
       let lastMetaHex = '';
+      let lastMetaAt = -1e9;
 
       const applyStaticGradient = docH => {
         if (!stops.length) return;
@@ -72,8 +73,7 @@ export function createAmbientLightEffect({ bus, scheduler }) {
         const docH = scheduler.state.docH;
         stops.unshift([0, stops[0][1]]);
         stops.push([docH, stops[stops.length - 1][1]]);
-        lastAmbientKey = '';
-        lastBarKey = '';
+        lastKey = '';
 
         if (scheduler.isStill()) applyStaticGradient(docH);
         else clearStaticGradient();
@@ -81,28 +81,28 @@ export function createAmbientLightEffect({ bus, scheduler }) {
 
       const update = ({ y, vh }, syncMeta = false) => {
         if (!stops.length) return;
-        const centerC = sampleStops(stops, y + vh * 0.45);
-        const centerKey = `${centerC[0]},${centerC[1]},${centerC[2]}`;
+        // 统一单一采样色：确保 iOS Safari 状态栏 (theme-color)、根画布 (html/body)、.ambient 与顶栏完全同色无断层
+        const c = sampleStops(stops, y + vh * 0.45);
+        const key = `${c[0]},${c[1]},${c[2]}`;
 
-        if (centerKey !== lastAmbientKey) {
-          lastAmbientKey = centerKey;
-          const rgbCss = `rgb(${centerKey})`;
+        if (key !== lastKey) {
+          lastKey = key;
+          const rgbCss = `rgb(${key})`;
           if (ambientEl) ambientEl.style.setProperty('--ambient-bg', rgbCss);
-          else document.body.style.backgroundColor = rgbCss;
+          rootEl.style.backgroundColor = rgbCss;
+          document.body.style.backgroundColor = rgbCss;
+          if (barEl) barEl.style.setProperty('--bar-rgb', key);
         }
 
-        const topC = sampleStops(stops, y + 30);
-        const topKey = `${topC[0]},${topC[1]},${topC[2]}`;
-        if (topKey !== lastBarKey) {
-          lastBarKey = topKey;
-          if (barEl) barEl.style.setProperty('--bar-rgb', topKey);
-        }
-
-        if (syncMeta && themeMeta) {
-          const hex = '#' + topC.map(v => v.toString(16).padStart(2, '0')).join('');
-          if (hex !== lastMetaHex) {
-            lastMetaHex = hex;
-            themeMeta.content = hex;
+        if (themeMeta) {
+          const now = performance.now();
+          if (syncMeta || now - lastMetaAt >= 80) {
+            const hex = '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+            if (hex !== lastMetaHex) {
+              lastMetaHex = hex;
+              lastMetaAt = now;
+              themeMeta.content = hex;
+            }
           }
         }
       };

@@ -42,7 +42,7 @@
   }
   .t-note { font-size: var(--t-note); line-height: 1.9; letter-spacing: .16em; color: var(--mute); }
 
-  /* 静态细颗粒纸纹层（预烘焙小瓦片，零实时 SVG 滤镜开销） */
+  /* 静态细颗粒纸纹层（预烘焙小瓦片，零实时 SVG 滤镜开销；顶部柔化渐入，避免与 iOS 状态栏纯色衔接产生亮度分界线） */
   body::after {
     content: "";
     position: fixed;
@@ -51,6 +51,8 @@
     pointer-events: none;
     opacity: .07;
     background: url("../images/grain.webp") repeat 0 0 / 96px 96px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 56px);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 56px);
   }
 }
 

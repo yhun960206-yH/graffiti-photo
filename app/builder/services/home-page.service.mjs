@@ -80,7 +80,7 @@ export function buildHomePage(rootDir, dataset, assets) {
   const contactHtml = renderContactBlock(contact, visibleContacts, { compact: true });
 
   const html = `<!DOCTYPE html>
-<html lang="${esc(siteCopy.lang)}">
+<html lang="${esc(siteCopy.lang)}" style="background-color:${esc(profile.homeThemeColor)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

@@ -111,7 +111,7 @@ export function buildVolumePages(rootDir, dataset, assets) {
       : '';
 
     const html = `<!DOCTYPE html>
-<html lang="${esc(siteCopy.lang)}">
+<html lang="${esc(siteCopy.lang)}" style="background-color:${esc(coverLight)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

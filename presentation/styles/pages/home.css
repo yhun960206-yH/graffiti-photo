@@ -1,5 +1,5 @@
 @layer page {
-  body { transition: background-color 1.2s var(--e-soft); }
+  html, body { transition: background-color 1.2s var(--e-soft); }
 
   /* ───── 首页封面与目录 ───── */
   .hx { display: grid; color: #fff; isolation: isolate; background: #141416; }
